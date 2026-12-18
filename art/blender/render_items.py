@@ -9,7 +9,10 @@ ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_
 ap.add_argument('--res', type=int, default=256); ap.add_argument('--samples', type=int, default=16)
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 os.makedirs(args.out, exist_ok=True)
-names = args.only.split(',') if args.only else sorted(items.ITEMS)
+names = [x.strip() for x in args.only.split(',') if x.strip()] or sorted(items.ITEMS)
+bad = set(names) - set(items.ITEMS)
+if bad:
+    ap.error('unknown items: ' + ', '.join(sorted(bad)))
 for n in names:
     sc = lib.reset(); items.M.clear()
     items.ITEMS[n]()
