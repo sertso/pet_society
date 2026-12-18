@@ -123,4 +123,4 @@ def build(look, name='cat'):
 
 def clear_pose(arm):
     for pb in arm.pose.bones:
-        pb.rotation_euler = (0, 0, 0); pb.location = (0, 0, 0)
+        pb.rotation_euler = (0, 0, 0); pb.location = (0, 0, 0); pb.scale = (1, 1, 1)

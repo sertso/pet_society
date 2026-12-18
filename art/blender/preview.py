@@ -1,11 +1,12 @@
 """Make a preview GIF grid: rows = cats, columns = animations (direction S). Pillow only.
-Usage: python preview.py RENDERS_DIR OUT.gif cat1,cat2 anim1,anim2 [--cell 200]"""
-import json, os, sys
+Usage: python preview.py RENDERS_DIR OUT.gif cat1,cat2 anim1,anim2 [--cell 200] [--ticks 24]"""
+import argparse, json, os
 from PIL import Image
 
-root, out, cats, an_list = sys.argv[1], sys.argv[2], sys.argv[3].split(','), sys.argv[4].split(',')
-cell = 200
-n = 24
+ap = argparse.ArgumentParser(); ap.add_argument('root'); ap.add_argument('out'); ap.add_argument('cats'); ap.add_argument('anims')
+ap.add_argument('--cell', type=int, default=200); ap.add_argument('--ticks', type=int, default=24)
+a_ = ap.parse_args()
+root, out, cats, an_list, cell, n = a_.root, a_.out, a_.cats.split(','), a_.anims.split(','), a_.cell, a_.ticks
 frames = []
 for i in range(n):
     c = Image.new('RGBA', (cell * len(an_list), cell * len(cats)), (246, 233, 214, 255))
