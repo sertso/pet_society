@@ -19,3 +19,8 @@ python pack_atlas.py /tmp/raw/ginger_tabby /tmp/atlas
 python -m unittest test_pack_atlas
 ```
 Cost: ~2.5 s per 384 px frame on 4 CPUs; one cat with the first 6 animations = 144 frames.
+
+## Notes for the game client
+- Directions E and N are S and W drawn mirrored (flipX). For mirrored frames use `x' = cell - x` and `angle' = -angle` for head anchors and the origin.
+- The head anchor is the head bone tip (top-back of the skull); hats are authored against it.
+- Python deps outside Blender: `pip install -r requirements.txt` (Pillow).

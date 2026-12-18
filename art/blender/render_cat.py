@@ -1,5 +1,5 @@
 """Render one cat with the shared animations into raw frames + meta.json.
-Usage: python render_cat.py --cat ginger_tabby --anims walk,sit_idle --out /tmp/out [--res 384 --samples 12]
+Usage: /opt/bpyenv/bin/python render_cat.py (or blender -b -P render_cat.py --) --cat ginger_tabby --anims walk,sit_idle --out /tmp/out [--res 384 --samples 12]
 Directions: S (faces down-left on screen) and W (faces up-left). The game mirrors them for the other two."""
 import sys, os, json, math, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,7 +12,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--cat', required=True); ap.add_argument('--anims', default=','.join(anims.ANIMS))
 ap.add_argument('--dirs', default='S,W'); ap.add_argument('--out', required=True)
 ap.add_argument('--res', type=int, default=384); ap.add_argument('--samples', type=int, default=12)
-args = ap.parse_args([a for a in sys.argv[1:] if a != '--'])
+args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 DIRS = {'S': 0.0, 'W': -90.0}
 sc = lib.reset()

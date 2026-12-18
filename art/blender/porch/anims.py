@@ -40,7 +40,7 @@ def gait(swing, knee, bob, nod, tail_sway, tail_lift, head_pitch, crouch=0.0, sp
         P['tail.1'].rotation_euler = (tail_lift, 0, tail_sway * math.sin(w + 0.8))
         P['tail.2'].rotation_euler = (0, 0, tail_sway * 0.8 * math.sin(w + 0.2))
         P['tail.3'].rotation_euler = (0, 0, tail_sway * 0.6 * math.sin(w - 0.4))
-        _blink(P, t, at=2.0)
+        _blink(P, t, at=0.55)
     return pose
 
 
