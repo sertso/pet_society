@@ -1,0 +1,21 @@
+# Porchlings art pipeline (Blender, code-built)
+
+Everything is built from code, so new cats, items and animations are cheap to add.
+
+- `porch/lib.py`: toy materials (plain, banded tabby, spotted), rounded primitives, iso camera, golden light.
+- `porch/rig.py`: the one shared cat skeleton (armature). Bone names are fixed; body types (standard, chubby, fluffy) only change proportions.
+- `porch/looks.py`: cat looks (body type + colors/patterns). **A new cat = one new entry.**
+- `porch/anims.py`: shared animations that move bones by name. **A new animation works on every cat.**
+- `render_cat.py`: renders one cat x animations x 2 directions (S, W; the game mirrors for E, N) + `meta.json` with the head anchor per frame (where hats and accessories attach).
+- `pack_atlas.py`: packs frames into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
+- `yard_test_scene.py`: the approved yard test diorama.
+
+## Setup (cloud or local)
+Blender as a Python module: `uv venv -p 3.11 /opt/bpyenv && uv pip install --python /opt/bpyenv bpy` (PyPI `bpy`, Blender 5.x).
+
+```
+/opt/bpyenv/bin/python render_cat.py --cat ginger_tabby --out /tmp/raw/ginger_tabby
+python pack_atlas.py /tmp/raw/ginger_tabby /tmp/atlas
+python -m unittest test_pack_atlas
+```
+Cost: ~2.5 s per 384 px frame on 4 CPUs; one cat with the first 6 animations = 144 frames.
