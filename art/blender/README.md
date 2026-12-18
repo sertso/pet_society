@@ -9,6 +9,7 @@ Everything is built from code, so new cats, items and animations are cheap to ad
 - `render_cat.py`: renders one cat x animations x 2 directions (S, W; the game mirrors for E, N) + `meta.json` with the head anchor per frame (where hats and accessories attach).
 - `pack_atlas.py`: packs frames into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
 - `porch/items.py` + `render_items.py`: yard items (beds per tier, food per tier, toys, decor, pickups) rendered as single iso sprites.
+- `porch/accessories.py` + `render_accessory.py` + `compose_accessory.py`: hats rendered once per body type and direction, placed on the per-frame head anchor (reference math for the client).
 - `yard_test_scene.py`: the approved yard test diorama.
 
 ## Setup (cloud or local)

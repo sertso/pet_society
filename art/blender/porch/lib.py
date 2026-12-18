@@ -14,7 +14,7 @@ def hexc(h):
     return tuple(((x + 0.055) / 1.055) ** 2.4 if x > 0.04045 else x / 12.92 for x in c)
 
 
-def mat(name, color, rough=0.55, sss=0.0, metal=0.0):
+def mat(name, color, rough=0.55, sss=0.0, metal=0.0, emit=0.0):
     if isinstance(color, str):
         color = hexc(color)
     m = bpy.data.materials.new(name)
@@ -23,6 +23,9 @@ def mat(name, color, rough=0.55, sss=0.0, metal=0.0):
     b.inputs['Base Color'].default_value = (*color, 1)
     b.inputs['Roughness'].default_value = rough
     b.inputs['Metallic'].default_value = metal
+    if emit:
+        b.inputs['Emission Color'].default_value = (*color, 1)
+        b.inputs['Emission Strength'].default_value = emit
     if sss:
         b.inputs['Subsurface Weight'].default_value = sss
         b.inputs['Subsurface Radius'].default_value = (0.3, 0.15, 0.1)

@@ -22,7 +22,7 @@ def _materials(look):
     return dict(
         fur=fur, white=white, points=points,
         muzzle=lib.mat('muzzle', look.get('muzzle', look.get('belly') or '#fbf3e8'), 0.6),
-        eye=lib.mat('eye', look.get('eye', '#1c1c22'), 0.1),
+        eye=lib.mat('eye', look.get('eye', '#1c1c22'), 0.1, emit=look.get('eye_glow', 0.0)),
         shine=lib.mat('shine', (1, 1, 1), 0.05),
         nose=lib.mat('nose', look.get('nose', '#f2a0a8'), 0.5),
         blush=lib.mat('blush', '#f7a7a0', 0.6),
