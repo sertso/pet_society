@@ -39,7 +39,7 @@ export type GameState = {
   visit: Visit | null;
   visits: Visit[];
   expansion: { left: boolean; right: boolean; bowls: number; bed_spots: number; beds: number; bed_room: number; prices: { left: number; right: number } };
-  catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[]; food_pack?: number };
+  catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[]; food_pack: number };
 };
 
 export class ApiError extends Error {

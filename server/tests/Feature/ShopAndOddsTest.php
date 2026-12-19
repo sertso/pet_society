@@ -84,3 +84,12 @@ it('refuses two items on one tile and positions outside the yard', function () {
     $this->withToken($this->token)->postJson('/api/v1/yard/place', ['item' => 'toy_mouse', 'x' => 99, 'y' => 0])
         ->assertStatus(422);
 });
+
+it('sells food in packs whose size comes from config', function () {
+    config(['porchlings.food_pack' => 3]);
+    $this->withToken($this->token)->postJson('/api/v1/shop/buy', ['item' => 'food_common', 'quantity' => 2])
+        ->assertOk()->assertJsonPath('gold', 50 - 2 * 5);
+    $this->withToken($this->token)->getJson('/api/v1/state')
+        ->assertJsonPath('catalog.food_pack', 3)
+        ->assertJsonFragment(['item' => 'food_common', 'count' => 5 + 6]); // 5 starter kibble + 2 packs of 3
+});

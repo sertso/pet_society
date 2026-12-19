@@ -109,7 +109,7 @@ export function openShop({ state, onBuy, onExpand }: ShopActions): void {
       for (const item of s.catalog.items.filter((i) => i.type === tab && i.gold_price !== null)) {
         if (tab === 'food') {
           const price = item.gold_price ?? 0; // one pack (server price is per pack)
-          const pack = s.catalog.food_pack ?? 1;
+          const pack = s.catalog.food_pack;
           grid.append(card(`assets/items/${item.slug}.png`, '', item.name, `×${pack} · you have ${owned(item.slug)}`, `${price} 🪙`, s.wallet.gold < price,
             () => void act(() => onBuy(item.slug, 1))));
         } else {
