@@ -7,7 +7,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 2. (owner) Paste the project instructions into Claude project settings.
 3. ~~Design + art pipeline~~ DONE 2026-12-19: owner approved toy-like 3D renders from code-built Blender (art/blender). 15 MVP cats, 19 shared animations, 26 yard items, hat overlay.
 4. Balance simulation DONE (porchlings:simulate, docs/BALANCE.md). Left: owner picks the pacing lever.
-5. ~~Laravel 13 API skeleton~~ DONE (server/): guest auth, ledger, catalog from config, visits/feed/collect, shop, yard place, Pest, CI. Left: Google sign-in.
+5. ~~Laravel 13 API skeleton~~ DONE (server/): guest auth, ledger, catalog from config, visits/feed/collect, shop, yard place, Pest, CI. Google sign-in server side DONE (POST /auth/google, /auth/google/link; stores only Google `sub`), logout, DELETE /account. Left: (owner) Google Cloud OAuth clients (web client id goes in GOOGLE_CLIENT_IDS; Android client with debug/upload/Play signing SHA-1); client sign-in via Credential Manager (`serverClientId` = web client id; not legacy GoogleSignIn); optional server nonce.
 6. Phaser + TS + Capacitor client skeleton: isometric yard scene + API client DONE (client/). Left: Capacitor Android project, Android build in CI, decide asset hosting (cat atlases ~2-3 MB each; Git LFS or download on demand).
 
 ## P1: MVP
@@ -19,7 +19,12 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 12. Morning gift; petting; leave-warning local notification.
 13. Blueprints + yarn-untangling mini-game + bed blueprints.
 14. Rewarded ads with SSV (flag off).
-15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker).
+15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker). Release blockers found 2026-12-19:
+    - In-app Settings: "Delete account and progress" (API ready: DELETE /v1/account with confirm=DELETE) and the Player ID shown.
+    - Public web page for deletion requests; URL into Play Console.
+    - Privacy policy (in app + Console): account id / Google sub, gameplay data, cat names, retention, deletion, contact.
+    - Data safety: User IDs, App interactions, Other user-generated content: collected, not shared; encrypted in transit; deletion supported.
+    - Keep listing/art clearly 13+ (Play may review cozy games as child-directed).
 16. First closed-test build to Play internal/closed track; collect 12+ testers.
 
 ## P2: later

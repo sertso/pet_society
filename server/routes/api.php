@@ -8,11 +8,17 @@ use App\Http\Controllers\Api\YardController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('/auth/guest', [AuthController::class, 'guest'])->middleware('throttle:10,1');
-    Route::post('/auth/google', [AuthController::class, 'google'])->middleware('throttle:10,1');
+    Route::post('/auth/guest', [AuthController::class, 'guest'])->middleware('throttle:guest-signup');
+    Route::post('/auth/google', [AuthController::class, 'google'])->middleware('throttle:google-signin');
 
-    Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
-        Route::post('/auth/google/link', [AuthController::class, 'linkGoogle'])->middleware('throttle:10,1');
+    Route::middleware(['auth:sanctum', 'throttle:account'])->group(function () {
+        Route::post('/auth/google/link', [AuthController::class, 'linkGoogle']);
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+        // Play policy: players can delete their account and all game data from inside the app.
+        Route::delete('/account', [AuthController::class, 'deleteAccount']);
+    });
+
+    Route::middleware(['auth:sanctum', 'throttle:game'])->group(function () {
         Route::get('/state', [GameStateController::class, 'show']);
         Route::post('/yard/tick', [YardController::class, 'tick']);
         Route::post('/yard/feed', [YardController::class, 'feed']);

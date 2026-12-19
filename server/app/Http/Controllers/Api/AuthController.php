@@ -10,6 +10,7 @@ use App\Support\Auth\GoogleTokenVerifier;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -72,6 +73,31 @@ class AuthController extends Controller
         }
 
         return response()->json(['linked' => true]);
+    }
+
+    /** Signs this device out (revokes only the current token). */
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Deletes the account and all its game data. Game tables cascade from users;
+     * Sanctum tokens are polymorphic (no foreign key), so they are deleted explicitly.
+     */
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $request->validate(['confirm' => ['required', 'in:DELETE']]);
+        $user = $request->user();
+        DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $user->delete();
+        });
+
+        return response()->json(['deleted' => true]);
     }
 
     private function sub(GoogleTokenVerifier $google, string $idToken): string

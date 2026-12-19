@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             // Google's stable account id only. No email or profile data is stored (data minimisation).
-            $table->string('google_sub', 64)->nullable()->unique();
+            $table->string('google_sub')->nullable()->unique();
         });
     }
 

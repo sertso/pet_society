@@ -14,40 +14,85 @@ class GoogleJwksVerifier implements GoogleTokenVerifier
 {
     private const ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 
+    private const CACHE_KEY = 'google_jwks';
+
     public function verify(string $idToken): ?string
     {
         $audiences = config('services.google.client_ids');
         if (! $audiences) {
             return null; // sign-in not configured
         }
-        try {
-            JWT::$leeway = 60;
-            $claims = JWT::decode($idToken, JWK::parseKeySet($this->keys()));
-        } catch (Throwable $e) {
-            Log::info('google id token rejected', ['reason' => $e->getMessage()]);
-
+        $kid = $this->kid($idToken);
+        if ($kid === null) {
             return null;
         }
-        if (! in_array($claims->iss ?? null, self::ISSUERS, true) || ! in_array($claims->aud ?? null, $audiences, true)) {
+        $keys = $this->keys($kid);
+        if ($keys === null) {
+            return null;
+        }
+        $leeway = JWT::$leeway;
+        try {
+            JWT::$leeway = 60;
+            $claims = JWT::decode($idToken, JWK::parseKeySet($keys));
+        } catch (Throwable $e) {
+            Log::debug('google id token rejected', ['reason' => $e::class]);
+
+            return null;
+        } finally {
+            JWT::$leeway = $leeway;
+        }
+        if (! isset($claims->exp) || ! in_array($claims->iss ?? null, self::ISSUERS, true) || ! in_array($claims->aud ?? null, $audiences, true)) {
             return null;
         }
         $sub = (string) ($claims->sub ?? '');
 
-        return $sub !== '' && strlen($sub) <= 64 ? $sub : null;
+        return $sub !== '' && strlen($sub) <= 255 ? $sub : null;
     }
 
-    /** Google's JWKS, cached for as long as Google says (default one hour). */
-    private function keys(): array
+    private function kid(string $idToken): ?string
     {
-        $cached = Cache::get('google_jwks');
-        if (is_array($cached)) {
+        $parts = explode('.', $idToken);
+        if (count($parts) !== 3) {
+            return null;
+        }
+        $header = json_decode(JWT::urlsafeB64Decode($parts[0]), true);
+
+        return is_array($header) && is_string($header['kid'] ?? null) ? $header['kid'] : null;
+    }
+
+    /** Google's JWKS, cached; refetched once (rate-limited) when the token names an unknown key. */
+    private function keys(string $kid): ?array
+    {
+        $cached = Cache::get(self::CACHE_KEY);
+        if (is_array($cached) && $this->hasKid($cached, $kid)) {
             return $cached;
         }
-        $res = Http::timeout(5)->get(config('services.google.certs_url'))->throw();
-        preg_match('/max-age=(\d+)/', (string) $res->header('Cache-Control'), $m);
+        if (is_array($cached) && ! Cache::add('google_jwks_refetch', 1, 60)) {
+            return null; // unknown kid and we refetched less than a minute ago
+        }
+        try {
+            $res = Http::timeout(5)->get(config('services.google.certs_url'))->throw();
+        } catch (Throwable) {
+            return null;
+        }
         $keys = $res->json();
-        Cache::put('google_jwks', $keys, (int) ($m[1] ?? 3600));
+        if (! is_array($keys['keys'] ?? null) || $keys['keys'] === []) {
+            return null;
+        }
+        preg_match('/max-age=(\d+)/', (string) $res->header('Cache-Control'), $m);
+        Cache::put(self::CACHE_KEY, $keys, min(max((int) ($m[1] ?? 3600), 60), 86400));
 
-        return $keys;
+        return $this->hasKid($keys, $kid) ? $keys : null;
+    }
+
+    private function hasKid(array $keys, string $kid): bool
+    {
+        foreach ($keys['keys'] ?? [] as $k) {
+            if (($k['kid'] ?? null) === $kid) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
