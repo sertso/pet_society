@@ -16,7 +16,7 @@ class BalanceSimulator
 {
     private array $cfg;
 
-    public function __construct(array $config, private int $seed = 1)
+    public function __construct(array $config, private int $seed = 1, private int $foodReserve = 10)
     {
         $this->cfg = $config;
     }
@@ -50,6 +50,9 @@ class BalanceSimulator
 
         $total = $days * $visitsPerDay;
         for ($v = 1; $v <= $total; $v++) {
+            if ($v > 1 && ($v - 1) % $visitsPerDay === 0) {
+                $goldAtDay[intdiv($v - 1, $visitsPerDay)] = $gold;
+            }
             // Rarity roll with toy bonuses, over rarities that still have unbonded cats.
             $weights = [];
             foreach ($rar as $r => $c) {
@@ -63,8 +66,7 @@ class BalanceSimulator
                 $weights[$r] = $c['base_odds'] * (1 + $bonus);
             }
             if (! $weights) {
-                $m['all_bonded'] = $v - 1;
-                break; // everything bonded
+                continue; // everything bonded: nobody visits, gold stays
             }
             $rarity = $this->pick($weights);
             $cw = [];
@@ -96,14 +98,15 @@ class BalanceSimulator
                 }
             }
             if ($food === null) {
-                continue; // cannot feed: cat walks away
+                $m['stuck_visits'] = ($m['stuck_visits'] ?? 0) + 1;
+                continue; // cannot feed: cat walks away (0 gold, no food: softlock)
             }
             $inv[$food]--;
 
             $diff = max(min(array_keys($bond['by_tier_diff'])), min(max(array_keys($bond['by_tier_diff'])), $foods[$food]['tier'] - $catTier));
             $change = (float) $bond['by_tier_diff'][$diff];
-            if ($change > 0 && ($firstBondCat === null || $firstBondCat === $slug)) {
-                $firstBondCat = $slug;
+            $firstBondCat ??= $slug; // mirrors VisitService::isFirstBond: first cat ever fed
+            if ($change > 0 && $firstBondCat === $slug) {
                 $change *= $bond['first_bond_multiplier'];
             }
             $cats[$slug]['bonding'] = max($bond['min'], min($bond['max'], $cats[$slug]['bonding'] + $change));
@@ -116,8 +119,11 @@ class BalanceSimulator
                 $cats[$slug]['bonded'] = true;
                 $m['first_bonded'] ??= $v;
                 $m['bonded'][] = $rarity;
+                if (count($m['bonded']) === count($cats)) {
+                    $m['all_bonded'] = $v;
+                }
                 $bed = 'bed_'.$rarity;
-                if (isset($beds[$bed]) && $gold >= $beds[$bed]['gold']) {
+                if (isset($beds[$bed]) && $gold - $beds[$bed]['gold'] >= $this->foodReserve) {
                     $gold -= $beds[$bed]['gold'];
                     $spentBeds += $beds[$bed]['gold'];
                 }
@@ -127,17 +133,15 @@ class BalanceSimulator
             $unowned = array_diff_key($toysCfg, array_flip($toys));
             uasort($unowned, fn ($a, $b) => $a['gold'] <=> $b['gold']);
             $next = array_key_first($unowned);
-            if ($next !== null && $gold - $toysCfg[$next]['gold'] >= 10) {
+            if ($next !== null && $gold - $toysCfg[$next]['gold'] >= $this->foodReserve) {
                 $gold -= $toysCfg[$next]['gold'];
                 $spentToys += $toysCfg[$next]['gold'];
                 $toys[] = $next;
                 $m['toys'][$next] = $v;
             }
-
-            if ($v % $visitsPerDay === 0) {
-                $goldAtDay[intdiv($v, $visitsPerDay)] = $gold;
-            }
         }
+
+        $goldAtDay[$days] = $gold;
 
         return $m + [
             'earned' => $earned, 'spent_food' => $spentFood, 'spent_toys' => $spentToys,
@@ -169,6 +173,7 @@ class BalanceSimulator
                 $summary['gold_on_day'][$d] = $this->stats(array_map(fn ($x) => $x['gold_at_day'][$d] ?? null, $runs));
             }
         }
+        $summary['players_ever_stuck'] = round(count(array_filter($runs, fn ($x) => ($x['stuck_visits'] ?? 0) > 0)) / max(1, $players), 3);
         foreach (['earned', 'spent_food', 'spent_toys', 'spent_beds', 'gold_end'] as $key) {
             $summary['economy'][$key] = $this->stats(array_map(fn ($x) => $x[$key], $runs));
         }
