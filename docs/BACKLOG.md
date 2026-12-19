@@ -17,7 +17,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 10. ~~Album with silhouettes and favorite-toy hints.~~ DONE 2026-12-19.
 11. Shop + inventory + placing items; yard expansion.
 12. Morning gift; petting. DONE 2026-12-19 (gift boxes by beds; petting +0.5 bonding/day). Leave-warning local notification DONE 2026-12-19 (client/src/leaveWarning.ts, native only, inexact; asks permission when the first cat bonds).
-13. Blueprints + yarn-untangling mini-game + bed blueprints.
+13. ~~Blueprints + yarn-untangling mini-game + bed blueprints.~~ Done 2026-12-19. Next: more mini-games (blocks for yard items), blueprint token in the morning gift.
 14. Rewarded ads with SSV (flag off).
 15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker). Release blockers found 2026-12-19:
     - ~~In-app Settings: delete account + Player ID~~ DONE 2026-12-19 (gear icon, two-tap confirm).

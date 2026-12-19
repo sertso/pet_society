@@ -83,6 +83,7 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 3. Each win gives 1 token; 10 tokens make the item.
 - Mini-games are very simple, 30-90 s time-killers. Daily token cap *(tunable: 10/day)*.
 - MVP ships one mini-game (yarn untangling).
+- Built 2026-12-19: "Make" button in the tray. Blueprints for 8 clothes/accessories and Common-Epic beds; tokens per item scale with value (`blueprints.items`, 3-20), 10 wins/day (UTC). Yarn = planarity puzzle: the server builds a graph from 5 crossing lines (10 balls, 15 strands), scrambles it on a circle, and checks the submitted layout itself (no crossings, no ball on a strand, min 3 s). `GET /blueprints`, `POST /blueprints/{item}/start` (choose), `POST /minigames/start`, `POST /minigames/result {session, positions}`. Progress per item is kept when switching.
 
 ## Album
 Every cat ever seen: picture, rarity, bonding, visit count. Unseen cats show as silhouettes with hints.

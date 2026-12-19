@@ -124,6 +124,12 @@ export class Api {
   claimGifts() {
     return this.request<{ gifts: Gift[]; gold: number }>('POST', '/gifts/claim', {});
   }
+  blueprints() { return this.request<Blueprints>('GET', '/blueprints'); }
+  chooseBlueprint(item: string) { return this.request<Blueprints>('POST', `/blueprints/${encodeURIComponent(item)}/start`, {}); }
+  startMinigame() { return this.request<YarnPuzzle>('POST', '/minigames/start', {}); }
+  minigameResult(session: string, positions: [number, number][]) {
+    return this.request<MinigameResult>('POST', '/minigames/result', { session, positions });
+  }
   album() { return this.request<{ cats: AlbumCat[]; seen: number; total: number }>('GET', '/album'); }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
@@ -154,4 +160,16 @@ export class Api {
     if (!res.ok) throw new ApiError(res.status, data.error ?? 'http_' + res.status, data.message ?? res.statusText);
     return data as T;
   }
+}
+
+export interface Blueprint { item: string; name: string; type: string; tokens: number; needed: number }
+export interface Blueprints { active: string | null; wins_today: number; daily_wins: number; items: Blueprint[] }
+export interface YarnPuzzle { session: string; type: 'yarn'; nodes: [number, number][]; edges: [number, number][] }
+export interface MinigameResult {
+  won: boolean;
+  item?: string;
+  tokens?: number;
+  needed?: number;
+  crafted?: string | null;
+  blueprints: Blueprints;
 }

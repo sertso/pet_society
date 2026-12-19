@@ -11,6 +11,7 @@ import { rarityColor, rarityLabel } from '../rarity';
 import { freeTile, spotForTile } from '../toySpots';
 import { openShop } from '../shopDialog';
 import { openAlbum } from '../albumDialog';
+import { openCraft } from '../craftDialog';
 import { openDress } from '../dressDialog';
 import { AccMeta, Slot, accKey, loadAccessorySprites, placeOnFrame, preloadAccessories } from '../accessories';
 import type { CatMeta } from '../catSprite';
@@ -843,6 +844,13 @@ export class YardScene extends Phaser.Scene {
     return this.pillButton(W - 70, 'Shop', 'toy_yarn', 0.16, () => this.openShop());
   }
 
+  private drawCraftButton() {
+    return this.pillButton(W / 2, 'Make', 'icon:hat_beanie', 0.3, () => {
+      sfx.tap();
+      openCraft(this.api, () => void this.refresh());
+    });
+  }
+
   private drawAlbumButton() {
     return this.pillButton(70, 'Album', 'album_icon', 0.3, () => {
       sfx.tap();
@@ -896,7 +904,7 @@ export class YardScene extends Phaser.Scene {
       if (waiting && count > 0) btn.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.feed(slug));
       this.tray.add([btn, label]);
     });
-    this.tray.add([this.drawAlbumButton(), this.drawShopButton()]);
+    this.tray.add([this.drawAlbumButton(), this.drawCraftButton(), this.drawShopButton()]);
     if (waiting && target) {
       const name = this.catName(target.visit.cat);
       const many = this.hungry().length > 1;

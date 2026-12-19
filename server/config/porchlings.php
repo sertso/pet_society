@@ -152,6 +152,26 @@ return [
         'cooldown_hours' => 20,
     ],
 
+    // Blueprints: pick an item, win mini-games for tokens, enough tokens make the item.
+    // Tokens per item scale with its gold value; Legendary beds have no blueprint (bought only).
+    'blueprints' => [
+        'daily_wins' => 10,          // token cap per day (UTC)
+        'session_minutes' => 30,     // a started game must be finished within this time
+        'min_seconds' => 3,          // faster "wins" are rejected
+        'items' => [
+            'bed_common' => 3, 'bed_uncommon' => 6, 'bed_rare' => 10, 'bed_epic' => 20,
+            'neck_collar' => 5, 'hat_bow' => 5, 'neck_bowtie' => 6, 'neck_bandana' => 6,
+            'hat_beanie' => 8, 'neck_scarf' => 8, 'hat_flowers' => 10, 'hat_crown' => 20,
+        ],
+    ],
+
+    // Yarn untangling: a planar graph made from crossing lines, scrambled on a circle.
+    'yarn' => [
+        'lines' => 5,              // 5 lines -> 10 yarn balls, 15 strands
+        'min_node_gap' => 0.03,    // balls closer than this (unit square) count as overlapping
+        'min_edge_gap' => 0.012,   // a ball this close to a strand it doesn't belong to counts as touching
+    ],
+
     'wallet' => [
         'starting_gold' => 50,
     ],

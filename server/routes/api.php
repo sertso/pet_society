@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AlbumController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatController;
+use App\Http\Controllers\Api\CraftingController;
 use App\Http\Controllers\Api\GameStateController;
 use App\Http\Controllers\Api\GiftController;
 use App\Http\Controllers\Api\ShopController;
@@ -34,5 +35,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/cats/{cat}/pet', [CatController::class, 'pet']);
         Route::post('/gifts/claim', [GiftController::class, 'claim']);
         Route::get('/album', [AlbumController::class, 'show']);
+        Route::get('/blueprints', [CraftingController::class, 'index']);
+        Route::post('/blueprints/{item}/start', [CraftingController::class, 'choose']);
+        Route::post('/minigames/start', [CraftingController::class, 'start']);
+        Route::post('/minigames/result', [CraftingController::class, 'result']);
     });
 });
