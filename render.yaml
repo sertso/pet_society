@@ -1,0 +1,27 @@
+# Render Blueprint: free web service for the Porchlings API (test phase).
+# Database: a free Neon Postgres; paste its connection string as DB_URL in the Render dashboard.
+services:
+  - type: web
+    name: porchlings-api
+    runtime: docker
+    plan: free
+    dockerContext: ./server
+    dockerfilePath: ./server/Dockerfile
+    buildFilter:
+      paths:
+        - server/**
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_KEY
+        generateValue: true # 256-bit base64; start.sh adds Laravel's base64: prefix
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        sync: false
+      - key: GOOGLE_CLIENT_IDS
+        value: 553817056746-qefvbd7d6crrmeviia0qrrcrgkkgco6i.apps.googleusercontent.com
+      - key: SESSION_DRIVER
+        value: array
+      - key: CACHE_STORE
+        value: database

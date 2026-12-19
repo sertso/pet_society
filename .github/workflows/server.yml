@@ -23,3 +23,65 @@ jobs:
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate
       - run: ./vendor/bin/pest
+
+  # Production runs on Postgres (Neon), so the suite also runs against it.
+  test-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: porch
+          POSTGRES_PASSWORD: porch
+          POSTGRES_DB: porch_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: porch_test
+      DB_USERNAME: porch
+      DB_PASSWORD: porch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_pgsql
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: ./vendor/bin/pest
+
+  # Builds the production image (the one Render runs) and checks it boots and answers.
+  docker:
+    runs-on: ubuntu-latest
+    needs: test-postgres
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: porch
+          POSTGRES_PASSWORD: porch
+          POSTGRES_DB: porch
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t porch-api server
+      - name: Boot and smoke-test
+        run: |
+          docker run -d --name api --network host \
+            -e PORT=8080 -e APP_KEY=base64:$(openssl rand -base64 32) \
+            -e DB_CONNECTION=pgsql -e DB_URL=postgresql://porch:porch@127.0.0.1:5432/porch \
+            porch-api
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/up && break; sleep 2; done
+          curl -fs -X POST http://127.0.0.1:8080/api/v1/auth/guest -H 'Accept: application/json' | tee /tmp/guest.json
+          TOKEN=$(jq -r .token /tmp/guest.json)
+          curl -fs http://127.0.0.1:8080/api/v1/state -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' | jq '.wallet'
+      - if: failure()
+        run: docker logs api

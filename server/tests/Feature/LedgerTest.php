@@ -12,7 +12,7 @@ it('gives a new guest the starting gold through the ledger', function () {
     $user = app(PlayerSetup::class)->createGuest();
 
     expect($user->wallet->gold)->toBe(config('porchlings.wallet.starting_gold'))
-        ->and(LedgerEntry::where('user_id', $user->id)->where('reason', 'starter')->sum('amount'))
+        ->and((int) LedgerEntry::where('user_id', $user->id)->where('reason', 'starter')->sum('amount'))
         ->toBe(config('porchlings.wallet.starting_gold'));
 });
 
