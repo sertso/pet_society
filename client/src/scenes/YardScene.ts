@@ -15,7 +15,7 @@ import { openCraft } from '../craftDialog';
 import { openDress } from '../dressDialog';
 import { AccMeta, Slot, accKey, loadAccessorySprites, placeOnFrame, preloadAccessories } from '../accessories';
 import type { CatMeta } from '../catSprite';
-import { Pt, YardLayout, yardLayout } from '../yardLayout';
+import { Pt, YardLayout, variantKey, yardLayout } from '../yardLayout';
 import * as sfx from '../sfx';
 
 const W = 390;
@@ -27,7 +27,6 @@ const PX = YARD_PX_PER_UNIT * BG_SCALE; // screen px per world unit
 const FOODS = ['food_common', 'food_uncommon', 'food_rare', 'food_epic', 'food_legendary'];
 const TOYS = ['toy_yarn', 'toy_mouse', 'toy_bell_ball', 'toy_box', 'toy_feather', 'toy_scratch_post'];
 const BEDS = ['bed_common', 'bed_uncommon', 'bed_rare', 'bed_epic', 'bed_legendary'];
-const VARIANTS = ['base', 'left', 'right', 'both'];
 const TICK_MS = 8000;
 // The front fences + gate (assets/yard/front_*.webp) are drawn over everything inside the yard.
 const FRONT_DEPTH = 2000;
@@ -71,7 +70,7 @@ type Visitor = { visit: Visit; actor: CatActor; ring: Phaser.GameObjects.Graphic
 export class YardScene extends Phaser.Scene {
   private api = new Api();
   private state!: GameState;
-  private layout: YardLayout = yardLayout({ left: false, right: false });
+  private layout: YardLayout = yardLayout({ left: 0, right: 0 });
   private bg!: Phaser.GameObjects.Image;
   private front!: Phaser.GameObjects.Image;
   private bowls: Phaser.GameObjects.Image[] = [];
@@ -107,17 +106,17 @@ export class YardScene extends Phaser.Scene {
   preload() {
     this.load.image('album_icon', 'assets/cats/thumbs/calico.webp');
     preloadAccessories(this);
-    for (const v of VARIANTS) {
-      this.load.image(`yard_${v}`, `assets/yard/yard_${v}.webp`);
-      this.load.image(`front_${v}`, `assets/yard/front_${v}.webp`);
-    }
+    // Only the smallest yard up front: each variant is a large texture, others load on demand.
+    const v0 = variantKey(0, 0);
+    this.load.image(`yard_${v0}`, `assets/yard/yard_${v0}.webp`);
+    this.load.image(`front_${v0}`, `assets/yard/front_${v0}.webp`);
     for (const slug of [...FOODS, ...TOYS, ...BEDS, 'bowl_empty', 'pickup_coin', 'pickup_gift']) this.load.image(slug, `assets/items/${slug}.png`);
     for (const slug of BEDS.filter((b) => BED_SLEEP[b]?.front)) this.load.image(`${slug}_front`, `assets/items/${slug}_front.png`);
   }
 
   async create() {
-    this.bg = this.add.image(BG_CENTER.x, BG_CENTER.y, 'yard_base').setScale(BG_SCALE).setDepth(-1000);
-    this.front = this.add.image(BG_CENTER.x, BG_CENTER.y, 'front_base').setScale(BG_SCALE).setDepth(FRONT_DEPTH);
+    this.bg = this.add.image(BG_CENTER.x, BG_CENTER.y, 'yard_L0R0').setScale(BG_SCALE).setDepth(-1000);
+    this.front = this.add.image(BG_CENTER.x, BG_CENTER.y, 'front_L0R0').setScale(BG_SCALE).setDepth(FRONT_DEPTH);
     this.applyLayout();
 
     const hud = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T, d = HUD_DEPTH + 1): T => {
@@ -263,10 +262,11 @@ export class YardScene extends Phaser.Scene {
 
   /** Background, bowls and camera bounds for the current yard size. */
   private applyLayout() {
-    const e = this.state?.expansion ?? { left: false, right: false };
-    this.layout = yardLayout(e);
-    this.bg.setTexture(`yard_${this.layout.variant}`);
-    this.front.setTexture(`front_${this.layout.variant}`);
+    const prev = this.layout?.variant;
+    this.layout = yardLayout(this.state?.expansion?.steps ?? { left: 0, right: 0 });
+    // Bed spot indices change with the layout, so residents pick their spots again.
+    if (prev && prev !== this.layout.variant) this.homeOf.clear();
+    this.showVariant(this.layout.variant, prev);
     this.layout.bowls.forEach((b, i) => {
       if (!this.bowls[i]) this.bowls[i] = this.addItem('bowl_empty', b.bowl.x, b.bowl.y);
     });
@@ -277,12 +277,29 @@ export class YardScene extends Phaser.Scene {
     this.cameras.main.setBounds(x0, 0, width, H);
   }
 
+  /** Swaps the yard textures, loading them first if needed, and frees the old ones. */
+  private showVariant(v: string, prev?: string) {
+    const apply = () => {
+      if (this.layout.variant !== v) return; // a newer layout won meanwhile
+      this.bg.setTexture(`yard_${v}`);
+      this.front.setTexture(`front_${v}`);
+      if (prev && prev !== v) {
+        for (const k of [`yard_${prev}`, `front_${prev}`]) if (this.textures.exists(k)) this.textures.remove(k);
+      }
+    };
+    if (this.textures.exists(`yard_${v}`) && this.textures.exists(`front_${v}`)) return apply();
+    this.load.image(`yard_${v}`, `assets/yard/yard_${v}.webp`);
+    this.load.image(`front_${v}`, `assets/yard/front_${v}.webp`);
+    this.load.once('complete', apply);
+    this.load.start();
+  }
+
   private async refresh() {
     const before = this.state?.expansion;
     this.state = await this.api.state();
     this.goldText.setText(String(this.state.wallet.gold));
     const e = this.state.expansion;
-    if (e && (!before || before.left !== e.left || before.right !== e.right || before.bowls !== e.bowls)) this.applyLayout();
+    if (e && (!before || before.steps.left !== e.steps.left || before.steps.right !== e.steps.right)) this.applyLayout();
     this.leaveWarning.update(this.state.leave_warning);
     if (this.state.cats.some((c) => c.status === 'bonded')) void this.leaveWarning.askOnce();
     this.drawTray();

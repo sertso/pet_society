@@ -1,29 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { yardLayout } from './yardLayout';
+import { LSTEP, RSTEP, yardLayout } from './yardLayout';
 
 describe('yard layout', () => {
-  it('has one bowl and four bed spots in the base yard', () => {
-    const l = yardLayout({ left: false, right: false });
-    expect(l.variant).toBe('base');
+  it('has one bowl and the starter bed spot in the base yard', () => {
+    const l = yardLayout({ left: 0, right: 0 });
+    expect(l.variant).toBe('L0R0');
     expect(l.bowls).toHaveLength(1);
-    expect(l.bedSpots).toHaveLength(4);
+    expect(l.bedSpots[0]).toEqual({ x: -1.8, y: 1.6 });
     expect(l.bowls[0].path.at(-1)).toEqual(l.bowls[0].eat);
   });
 
-  it('adds a bowl on the left and bed spots on the right', () => {
-    expect(yardLayout({ left: true, right: false }).bowls).toHaveLength(2);
-    expect(yardLayout({ left: true, right: false, bowls: 4 }).bowls).toHaveLength(4);
-    expect(yardLayout({ left: true, right: true }).bedSpots[1].x).toBeGreaterThan(3); // first right spot is on the new ground
-    const both = yardLayout({ left: true, right: true });
-    expect(both.variant).toBe('both');
-    expect(both.bedSpots).toHaveLength(8);
-    expect(both.gateX).toBeGreaterThan(yardLayout({ left: false, right: false }).gateX);
-    expect(both.maxRight - both.minRight).toBeGreaterThan(8);
+  it('puts each left bowl and each right bed spot on its own new strip', () => {
+    const l = yardLayout({ left: 3, right: 3 });
+    expect(l.variant).toBe('L3R3');
+    expect(l.bowls).toHaveLength(4);
+    l.bowls.slice(1).forEach((b, i) => {
+      expect(b.bowl.y).toBeLessThan(-3 - LSTEP * i);
+      expect(b.bowl.y).toBeGreaterThan(-3 - LSTEP * (i + 1));
+    });
+    l.bedSpots.slice(1, 4).forEach((p, i) => {
+      expect(p.x).toBeGreaterThan(3 + RSTEP * i);
+      expect(p.x).toBeLessThan(3 + RSTEP * (i + 1));
+    });
+    expect(l.gateX).toBeGreaterThan(yardLayout({ left: 0, right: 0 }).gateX);
   });
 
-  it('starts every path outside the gate', () => {
-    for (const b of yardLayout({ left: true, right: true }).bowls) {
-      expect(b.path[0].x).toBeGreaterThan(yardLayout({ left: true, right: true }).outsideX);
-    }
+  it('starts every path outside the gate and clamps steps', () => {
+    const l = yardLayout({ left: 9, right: 2 });
+    expect(l.variant).toBe('L3R2');
+    for (const b of l.bowls) expect(b.path[0].x).toBeGreaterThan(l.outsideX);
   });
 });

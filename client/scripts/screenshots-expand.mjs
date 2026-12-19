@@ -19,7 +19,7 @@ await page.goto(process.env.CLIENT_URL ?? 'http://localhost:5173/');
 await page.waitForTimeout(2500);
 artisan('porchlings:dev-gold 5000');
 await page.reload();
-await page.waitForTimeout(3500);
+await page.waitForTimeout(5000);
 await page.mouse.click(320, 712);
 await page.waitForTimeout(400);
 await page.locator('.shop nav button', { hasText: 'Yard' }).click();

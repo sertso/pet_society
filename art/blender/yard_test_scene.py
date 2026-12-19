@@ -6,13 +6,17 @@ SAMPLES = int(sys.argv[sys.argv.index('--samples')+1]) if '--samples' in sys.arg
 CLOSE = '--close' in sys.argv
 FRONT = '--front' in sys.argv  # only the front fences + gate (drawn over cats in the game)
 EMPTY = '--empty' in sys.argv or FRONT  # yard background for the game: no cats, bowl, toys or coins
-# Yard expansions (game: config porchlings.expansion). Left grows the plot toward -Y (second bowl),
-# right grows it toward +X (more bed spots); the gate fence moves to the new right edge.
-EXT = 2.5
-YMIN = -3 - (EXT if '--left' in sys.argv else 0)
-XMAX = 3 + (EXT if '--right' in sys.argv else 0)
+# Yard expansions (game: config porchlings.expansion, owner 2026-12-19): each side grows up to 3
+# times by one strip. Left strips (toward -Y) each hold a food bowl; right strips (toward +X) each
+# hold a bed spot; the gate fence moves to the new right edge. --left N / --right N (0-3).
+def _arg(name):
+    return int(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else 0
+LSTEP, RSTEP = 1.3, 1.6  # strip widths; keep in sync with client/src/yardLayout.ts
+LEFT_N, RIGHT_N = _arg('--left'), _arg('--right')
+YMIN = -3 - LSTEP * LEFT_N
+XMAX = 3 + RSTEP * RIGHT_N
 DX, DY = XMAX - 3, YMIN + 3  # shift for things that hug the moved edges
-GAME = '--game' in sys.argv  # 1600x1360 frame that fits every expansion at the same pixels per unit
+GAME = '--game' in sys.argv  # 2048x1840 frame that fits every expansion at the same pixels per unit
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -207,8 +211,11 @@ cyl('stone', (XF + 0.65, -0.6, 0.0), 0.2, 0.05, mat('stone0', hexc('#d8cfc0'), 0
 STONE = mat('stone', hexc('#d8cfc0'), 0.8)
 stones = [(2.55 + DX - k * 0.5, -0.6 - 0.1 * (k % 2)) for k in range(int(DX / 0.5))]
 stones += [(2.55, -0.6), (2.05, -0.75), (1.55, -0.62), (1.05, -0.85)]
-if DY:  # path on to the second bowl in the left expansion
-    stones += [(0.95, -1.45), (0.8, -2.05), (0.65, -2.65)]
+if LEFT_N:  # path on down the left strips, past each strip's bowl
+    stones += [(1.2, -1.45), (1.3, -2.05)]
+    y = -2.65
+    while y > YMIN + 0.9:
+        stones.append((1.3, y)); y -= 0.6
 for i, (x, y) in enumerate(stones):
     cyl('stone', (x, y, 0.02), 0.19, 0.05, STONE, 0.02, verts=12)
 
@@ -280,7 +287,7 @@ if CLOSE:
     cam.data.ortho_scale = 2.6
     cam.location = (cx+10, cy-10, 0.6+9.5)
 else:
-    cam.data.ortho_scale = 9.5 * (1600 / 1200 if GAME else 1)
+    cam.data.ortho_scale = 9.5 * (2048 / 1200 if GAME else 1)
 cam.rotation_euler = (math.radians(60), 0, math.radians(45))
 # aim
 tgt = Vector((cx, cy, 0.6)) if CLOSE else Vector((0, 0, 0.6))
@@ -301,8 +308,8 @@ sc.cycles.device = 'CPU'
 sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = True
 sc.render.film_transparent = True
-sc.render.resolution_x = 900 if CLOSE else 1600 if GAME else 1200
-sc.render.resolution_y = 900 if CLOSE else 1360 if GAME else 1200
+sc.render.resolution_x = 900 if CLOSE else 2048 if GAME else 1200
+sc.render.resolution_y = 900 if CLOSE else 1840 if GAME else 1200
 sc.view_settings.view_transform = 'AgX'
 sc.view_settings.look = 'AgX - Medium High Contrast'
 if FRONT:
