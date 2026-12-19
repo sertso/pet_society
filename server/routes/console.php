@@ -8,6 +8,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Dev helper: put a specific cat in the newest player's yard (for screenshots and manual testing).
+// Dev-only helpers: never registered in production.
+if (! app()->isProduction()) {
 Illuminate\Support\Facades\Artisan::command('porchlings:dev-visit {cat}', function (string $cat) {
     $user = App\Models\User::latest('id')->firstOrFail();
     $catModel = App\Models\Cat::where('slug', $cat)->firstOrFail();
@@ -54,8 +56,9 @@ Illuminate\Support\Facades\Artisan::command('porchlings:dev-bond {cat}', functio
     $catModel = App\Models\Cat::where('slug', $cat)->firstOrFail();
     App\Models\PlayerCat::updateOrCreate(
         ['user_id' => $user->id, 'cat_id' => $catModel->id],
-        ['bonding' => 10, 'status' => 'bonded', 'visits_count' => 10],
+        ['bonding' => config('porchlings.bonding.bonded_at'), 'status' => 'bonded', 'visits_count' => 10],
     );
     $user->forceFill(['last_fed_at' => $user->last_fed_at ?? now()])->save();
     $this->info("{$catModel->name} now lives in user {$user->id}'s yard.");
 })->purpose('Dev only: make a cat bonded for the latest user');
+}

@@ -13,7 +13,7 @@ class CatController extends Controller
     public function update(Request $request, string $cat, CatCare $care): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:64'],
+            'name' => ['sometimes', 'string', 'max:'.(int) config('porchlings.names.max') * 4], // filter enforces the real limit
             'bed' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
         $user = $request->user();

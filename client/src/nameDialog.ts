@@ -1,6 +1,7 @@
 // Small HTML overlay for naming a bonded cat (Phaser has no text input of its own).
 // The server filters the name; this only collects it.
 export function askName(current: string): Promise<string | null> {
+  if (document.querySelector('.name-dialog')) return Promise.resolve(null); // one at a time
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'name-dialog';
@@ -28,6 +29,8 @@ export function askName(current: string): Promise<string | null> {
       resolve(value);
     };
     cancel.addEventListener('click', () => done(null));
+    wrap.addEventListener('click', (e) => e.target === wrap && done(null));
+    input.addEventListener('keydown', (e) => e.key === 'Escape' && done(null));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       done(input.value.trim() || null);

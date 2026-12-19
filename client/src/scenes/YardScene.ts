@@ -31,6 +31,8 @@ export class YardScene extends Phaser.Scene {
   private hint!: Phaser.GameObjects.Text;
   private coin: Phaser.GameObjects.Image | null = null;
   private residents = new Map<string, { actor: CatActor; label: Phaser.GameObjects.Text }>();
+  private residentSync: Promise<void> = Promise.resolve();
+  private renaming = false;
 
   constructor() {
     super('yard');
@@ -51,17 +53,6 @@ export class YardScene extends Phaser.Scene {
     this.hint = this.text(W / 2, 610, 'Waiting for a visitor…', 16).setDepth(5001);
     this.tray = this.add.container(0, 0).setDepth(5001);
 
-    try {
-      await this.api.ensureSession();
-      await this.refresh();
-      if (this.state.decay.left.length) {
-        const names = this.state.decay.left.map((slug) => this.catName(slug)).join(', ');
-        this.hint.setText(`${names} missed you and moved on.\nFeed visitors daily to keep your cats.`);
-      }
-      if (this.state.visit && this.state.visit.status !== 'collected') await this.showVisitor(this.state.visit, true);
-    } catch (e) {
-      this.hint.setText('Cannot reach the server.\n' + (e as Error).message);
-    }
     if (import.meta.env.DEV) {
       // Test hook for scripts/screenshots-residents.mjs (dev builds only).
       (window as unknown as { __porchlings: unknown }).__porchlings = {
@@ -73,6 +64,25 @@ export class YardScene extends Phaser.Scene {
           return { x: bounds.left + r.label.x / scale.x, y: bounds.top + r.label.y / scale.y };
         },
       };
+    }
+    this.events.once('shutdown', () => {
+      for (const r of this.residents.values()) {
+        r.actor.destroy();
+        r.label.destroy();
+      }
+      this.residents.clear();
+    });
+
+    try {
+      await this.api.ensureSession();
+      await this.refresh();
+      if (this.state.decay.left.length) {
+        const names = this.state.decay.left.map((slug) => this.catName(slug)).join(', ');
+        this.hint.setText(`${names} missed you and moved on.\nFeed visitors daily to keep your cats.`);
+      }
+      if (this.state.visit && this.state.visit.status !== 'collected') await this.showVisitor(this.state.visit, true);
+    } catch (e) {
+      this.hint.setText('Cannot reach the server.\n' + (e as Error).message);
     }
     this.time.addEvent({ delay: TICK_MS, loop: true, callback: () => void this.tick() });
   }
@@ -99,7 +109,9 @@ export class YardScene extends Phaser.Scene {
     this.state = await this.api.state();
     this.goldText.setText(String(this.state.wallet.gold));
     this.drawTray();
-    await this.syncResidents();
+    // Serialise syncs so a slow atlas load never acts on older state.
+    this.residentSync = this.residentSync.then(() => this.syncResidents()).catch(() => undefined);
+    await this.residentSync;
   }
 
   private catName(slug: string) {
@@ -123,14 +135,16 @@ export class YardScene extends Phaser.Scene {
         existing.label.setText(this.catName(slug));
         continue;
       }
-      const spot = RESIDENT_SPOTS[this.residents.size % RESIDENT_SPOTS.length];
       let meta;
       try {
         meta = await loadCat(this, slug);
       } catch {
         continue; // art not in this build
       }
-      if (this.residents.has(slug)) continue; // added by a parallel refresh
+      if (!this.sys.isActive() || this.residents.has(slug)) continue;
+      if (!this.state.cats.some((c) => c.cat === slug && c.status === 'bonded')) continue; // left meanwhile
+      const used = new Set([...this.residents.values()].map((r) => r.actor.wx + ',' + r.actor.wy));
+      const spot = RESIDENT_SPOTS.find((s) => !used.has(s.x + ',' + s.y)) ?? RESIDENT_SPOTS[this.residents.size % RESIDENT_SPOTS.length];
       const actor = new CatActor(this, slug, meta, this.toScreen, YARD_PX_PER_UNIT * BG_SCALE, spot.x, spot.y);
       actor.play('sleep', 'S');
       const p = this.toScreen(spot.x, spot.y);
@@ -142,14 +156,17 @@ export class YardScene extends Phaser.Scene {
   }
 
   private async rename(slug: string) {
-    if (this.busy) return;
-    const name = await askName(this.catName(slug));
-    if (!name) return;
+    if (this.busy || this.renaming) return;
+    this.renaming = true;
     try {
+      const name = await askName(this.catName(slug));
+      if (!name) return;
       await this.api.updateCat(slug, { name });
       await this.refresh();
     } catch (e) {
       this.hint.setText((e as Error).message);
+    } finally {
+      this.renaming = false;
     }
   }
 
