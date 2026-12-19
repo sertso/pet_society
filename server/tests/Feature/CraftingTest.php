@@ -87,7 +87,12 @@ it('rejects too-fast wins, bad layouts and other players\' games, and caps wins 
     $game = ($this->api)()->postJson('/api/v1/minigames/start')->json();
     $solution = ($this->solve)($game['session']);
     ($this->api)()->postJson('/api/v1/minigames/result', ['session' => $game['session'], 'positions' => $solution])->assertJsonPath('won', true);
-    ($this->api)()->postJson('/api/v1/minigames/start')->assertStatus(422)->assertJsonPath('error', 'daily_cap');
+    // After the cap: still playable, no token.
+    $game = ($this->api)()->postJson('/api/v1/minigames/start')->assertOk()->assertJsonPath('practice', true)->json();
+    $solution = ($this->solve)($game['session']);
+    ($this->api)()->postJson('/api/v1/minigames/result', ['session' => $game['session'], 'positions' => $solution])
+        ->assertJsonPath('won', true)->assertJsonPath('practice', true)->assertJsonPath('blueprints.items.5.tokens', 1)
+        ->assertJsonPath('blueprints.wins_today', 1);
 });
 
 it('checks the daily cap again at the finish and keeps one open game at a time', function () {
@@ -108,5 +113,5 @@ it('checks the daily cap again at the finish and keeps one open game at a time',
     Carbon::setTestNow(now()->addSeconds(10));
     config(['porchlings.blueprints.daily_wins' => 1]);
     ($this->api)()->postJson('/api/v1/minigames/result', ['session' => $c, 'positions' => MinigameSession::find($c)->puzzle['solution']])
-        ->assertStatus(422)->assertJsonPath('error', 'daily_cap');
+        ->assertOk()->assertJsonPath('won', true)->assertJsonPath('practice', true); // no token after the cap
 });

@@ -60,6 +60,7 @@ export function openCraft(api: Api, onCrafted: () => void): void {
   function afterGame(res: MinigameResult, name: string) {
     data = res.blueprints;
     if (!res.won) message = 'Not quite untangled. Try again!';
+    else if (res.practice) message = 'Nicely untangled! New tokens come tomorrow.';
     else if (res.crafted) {
       message = `You made the ${name}! 🎉 It is in your things now.`;
       sfx.coin();
@@ -108,8 +109,8 @@ export function openCraft(api: Api, onCrafted: () => void): void {
       btn.type = 'button';
       const active = data?.active === b.item;
       const capped = !!data && data.wins_today >= data.daily_wins;
-      btn.textContent = active ? (capped ? 'Tomorrow' : '▶ Play') : 'Choose';
-      btn.disabled = busy || (active && capped);
+      btn.textContent = active ? (capped ? '▶ Play for fun' : '▶ Play') : 'Choose';
+      btn.disabled = busy;
       btn.addEventListener('click', () => {
         sfx.tap();
         if (active) play();

@@ -31,6 +31,7 @@ export type Gift = { cat: string; gold: number; food: string | null; food_count:
 
 export type AlbumCat = {
   cat: string;
+  reveal_at: number;
   rarity: string;
   seen: boolean;
   name: string | null;
@@ -165,9 +166,11 @@ export class Api {
 
 export interface Blueprint { item: string; name: string; type: string; tokens: number; needed: number }
 export interface Blueprints { active: string | null; wins_today: number; daily_wins: number; items: Blueprint[] }
-export interface YarnPuzzle { session: string; type: 'yarn'; nodes: [number, number][]; edges: [number, number][] }
+export interface YarnPuzzle { session: string; type: 'yarn'; practice: boolean; nodes: [number, number][]; edges: [number, number][] }
 export interface MinigameResult {
   won: boolean;
+  /** Played after the daily token cap: a win gives no token. */
+  practice?: boolean;
   item?: string;
   tokens?: number;
   needed?: number;

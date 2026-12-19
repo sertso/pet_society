@@ -1,4 +1,4 @@
-// Album: every cat in the game. Seen cats show their picture and progress; unseen ones are
+// Album: every cat in the game. Cats with bonding >= reveal_at show their picture and progress; the rest are
 // silhouettes with a hint about the toy they love (placing it brings them more often).
 import type { AlbumCat } from './api';
 import { rarityColor, rarityLabel } from './rarity';
@@ -66,7 +66,9 @@ export function openAlbum(load: () => Promise<{ cats: AlbumCat[]; seen: number; 
         name.textContent = c.seen ? (c.name ?? c.cat) : '???';
         const sub = document.createElement('small');
         if (!c.seen) {
-          sub.textContent = c.favorite_name ? `Loves the ${c.favorite_name.toLowerCase()}` : rarityLabel(c.rarity);
+          // Revealed at reveal_at bonding; until then a hint (and progress once it has visited).
+          const hint = c.favorite_name ? `Loves the ${c.favorite_name.toLowerCase()}` : rarityLabel(c.rarity);
+          sub.textContent = c.bonding > 0 ? `${hint} · ♥ ${Math.round(c.bonding * 10) / 10}/${c.reveal_at}` : hint;
         } else if (c.status === 'bonded') {
           sub.textContent = `🏠 lives here · ♥ ${Math.round(c.bonding * 10) / 10}`;
         } else {

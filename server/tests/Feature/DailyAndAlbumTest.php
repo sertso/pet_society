@@ -64,15 +64,20 @@ it('lets petting win back a little bonding once a day, only for resident cats', 
     ($this->api)()->postJson("/api/v1/cats/{$visitor->slug}/pet")->assertStatus(422);
 });
 
-it('lists every cat in the album, unseen ones without a name', function () {
+it('lists every cat in the album and reveals one only from bonding 5', function () {
     $seen = Cat::where('rarity', 'epic')->first();
+    $early = Cat::where('rarity', 'rare')->first();
     $this->user->visits()->create(['cat_id' => $seen->id, 'status' => 'left', 'arrived_at' => now()]);
+    $this->user->visits()->create(['cat_id' => $early->id, 'status' => 'left', 'arrived_at' => now()]);
+    PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $seen->id, 'status' => 'visitor', 'bonding' => 5, 'visits_count' => 1]);
+    PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $early->id, 'status' => 'visitor', 'bonding' => 4.5, 'visits_count' => 1]);
 
     $res = ($this->api)()->getJson('/api/v1/album')->assertOk()
         ->assertJsonPath('total', Cat::count())->assertJsonPath('seen', 1);
     $cats = collect($res->json('cats'));
     expect($cats->first()['rarity'])->toBe('common') // ordered by rarity
         ->and($cats->firstWhere('cat', $seen->slug))->toMatchArray(['seen' => true, 'name' => $seen->name, 'visits' => 1])
+        ->and($cats->firstWhere('cat', $early->slug)['seen'])->toBeFalse()
         ->and($cats->firstWhere('seen', false)['name'])->toBeNull()
         ->and($cats->firstWhere('seen', false)['favorite'])->not->toBeNull(); // hint
 });

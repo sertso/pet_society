@@ -47,15 +47,16 @@ class Crafting
         if (! $user->blueprint_item_id) {
             throw new GameRuleException('no_blueprint', 'Pick something to make first.');
         }
-        $this->checkCap($user);
+        // After the daily cap the game is still there to play, just without a token.
+        $practice = $this->winsToday($user) >= (int) config('porchlings.blueprints.daily_wins');
         // One open game at a time: starting again ends the previous one.
         MinigameSession::where('user_id', $user->id)->whereNull('finished_at')->update(['finished_at' => now()]);
         $puzzle = $this->yarn->generate((int) config('porchlings.yarn.lines'), (float) config('porchlings.yarn.min_node_gap'), (float) config('porchlings.yarn.min_edge_gap'));
         $session = MinigameSession::create([
-            'user_id' => $user->id, 'item_id' => $user->blueprint_item_id, 'type' => 'yarn', 'puzzle' => $puzzle,
+            'user_id' => $user->id, 'item_id' => $user->blueprint_item_id, 'type' => 'yarn', 'puzzle' => $puzzle + ['practice' => $practice],
         ]);
 
-        return ['session' => $session->id, 'type' => 'yarn', 'nodes' => $puzzle['nodes'], 'edges' => $puzzle['edges']];
+        return ['session' => $session->id, 'type' => 'yarn', 'practice' => $practice, 'nodes' => $puzzle['nodes'], 'edges' => $puzzle['edges']];
     }
 
     /** Checks the final layout; a real win gives one token, and a full set crafts the item. */
@@ -72,19 +73,18 @@ class Crafting
                 $s->forceFill(['finished_at' => now()])->save();
                 throw new GameRuleException('no_session', 'This game is over. Start a new one.');
             }
-            if ($this->winsToday($user) >= (int) config('porchlings.blueprints.daily_wins')) {
-                $s->forceFill(['finished_at' => now()])->save(); // the cap is checked again at the finish
-                $this->checkCap($user);
-            }
+            // The cap is checked again at the finish: a game started before it was reached gives no token after.
+            $practice = ($s->puzzle['practice'] ?? false) || $this->winsToday($user) >= (int) config('porchlings.blueprints.daily_wins');
             $nodes = $s->puzzle['nodes'];
             $edges = $s->puzzle['edges'];
             $pts = $this->cleanPositions($positions, count($nodes));
             $won = $pts !== null
                 && $age >= (int) config('porchlings.blueprints.min_seconds')
                 && $this->yarn->solved($pts, $edges, (float) config('porchlings.yarn.min_node_gap'), (float) config('porchlings.yarn.min_edge_gap'));
-            $s->forceFill(['finished_at' => now(), 'won' => $won])->save();
-            if (! $won) {
-                return ['won' => false];
+            // A practice win is recorded as not won, so it never counts towards the daily cap.
+            $s->forceFill(['finished_at' => now(), 'won' => $won && ! $practice])->save();
+            if (! $won || $practice) {
+                return ['won' => $won, 'practice' => $practice];
             }
 
             $item = Item::findOrFail($s->item_id);
@@ -100,7 +100,7 @@ class Crafting
             }
             $p->save();
 
-            return ['won' => true, 'item' => $item->slug, 'tokens' => $p->tokens, 'needed' => $needed, 'crafted' => $crafted];
+            return ['won' => true, 'practice' => false, 'item' => $item->slug, 'tokens' => $p->tokens, 'needed' => $needed, 'crafted' => $crafted];
         });
     }
 
@@ -110,12 +110,6 @@ class Crafting
             ->where('finished_at', '>=', now('UTC')->startOfDay())->count();
     }
 
-    private function checkCap(User $user): void
-    {
-        if ($this->winsToday($user) >= (int) config('porchlings.blueprints.daily_wins')) {
-            throw new GameRuleException('daily_cap', 'That is all the tokens for today. Come back tomorrow!');
-        }
-    }
 
     private function blueprintItem(string $slug): Item
     {

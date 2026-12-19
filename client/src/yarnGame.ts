@@ -23,7 +23,9 @@ export function playYarn(
   x.textContent = '✕';
   head.append(name, x);
   const hint = document.createElement('small');
-  hint.textContent = 'Drag the balls so that no strands cross.';
+  hint.textContent = puzzle.practice
+    ? 'Just for fun: today\'s tokens are collected. Drag the balls so that no strands cross.'
+    : 'Drag the balls so that no strands cross.';
   const canvas = document.createElement('canvas');
   const foot = document.createElement('footer');
   wrap.append(head, hint, canvas, foot);
@@ -148,7 +150,7 @@ export function playYarn(
     try {
       const res = await submit(rounded());
       if (closed) return;
-      foot.textContent = res.won ? 'Untangled! ✨ +1 token' : 'Not quite: try again!';
+      foot.textContent = !res.won ? 'Not quite: try again!' : res.practice ? 'Untangled! ✨' : 'Untangled! ✨ +1 token';
       await new Promise((r) => setTimeout(r, 1200)); // let the player enjoy the tidy yarn
       close(res);
     } catch (err) {

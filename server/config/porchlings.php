@@ -155,6 +155,10 @@ return [
         'cooldown_hours' => 20,
     ],
 
+    // Album: a cat shows its picture and name once its bonding reached this (owner 2026-12-19:
+    // a first visit alone revealed the whole album in two hours). Below it: silhouette + hint.
+    'album' => ['reveal_bonding' => 5],
+
     // Blueprints: pick an item, win mini-games for tokens, enough tokens make the item.
     // Tokens per item scale with its gold value; Legendary beds have no blueprint (bought only).
     'blueprints' => [
