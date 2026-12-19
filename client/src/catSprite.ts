@@ -62,8 +62,16 @@ export class CatActor {
   /** Play a one-shot animation and resolve when it ends. */
   once(anim: string, dir: 'S' | 'W' = 'S', flip = false): Promise<void> {
     return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
       this.play(anim, dir, flip);
-      this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => resolve());
+      this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, finish);
+      // Fallback: never hang if the animation is interrupted or missing.
+      this.scene.time.delayedCall(6000, finish);
     });
   }
 

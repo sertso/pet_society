@@ -42,7 +42,7 @@ export class Api {
   collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
     const res = await fetch(BASE + path, {
       method,
       headers: {
@@ -52,12 +52,12 @@ export class Api {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (res.status === 401 && this.token) {
+    if (res.status === 401 && this.token && !retried) {
       // Token lost on the server (e.g. fresh database): start a new guest session.
       this.token = null;
       localStorage.removeItem(TOKEN_KEY);
       await this.ensureSession();
-      return this.request<T>(method, path, body);
+      return this.request<T>(method, path, body, true);
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, data.error ?? 'http_' + res.status, data.message ?? res.statusText);

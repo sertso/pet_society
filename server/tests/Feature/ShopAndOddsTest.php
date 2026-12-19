@@ -51,3 +51,32 @@ it('raises rare odds with toys but never changes them with food', function () {
 
     expect($countRare($user))->toBeGreaterThan($base);
 });
+
+it('cannot remove the same yard item twice or another player\'s item', function () {
+    $this->withToken($this->token)->postJson('/api/v1/shop/buy', ['item' => 'toy_yarn'])->assertOk();
+    $slot = $this->withToken($this->token)->postJson('/api/v1/yard/place', ['item' => 'toy_yarn', 'x' => 1, 'y' => 1])->json('slot_id');
+
+    $other = $this->postJson('/api/v1/auth/guest')->json('token');
+    app('auth')->forgetGuards();
+    $this->withToken($other)->postJson('/api/v1/yard/remove', ['slot_id' => $slot])->assertNotFound();
+
+    app('auth')->forgetGuards();
+    $user = User::latest('id')->skip(1)->first();
+    $s = \App\Models\YardSlot::find($slot);
+    app(Yard::class)->remove($user, $s);
+    expect(fn () => app(Yard::class)->remove($user, $s))->toThrow(\App\Exceptions\GameRuleException::class);
+    expect($user->inventory()->where('item_id', $s->item_id)->value('count'))->toBe(1);
+});
+
+it('refuses two items on one tile and positions outside the yard', function () {
+    $this->withToken($this->token)->postJson('/api/v1/shop/buy', ['item' => 'toy_yarn'])->assertOk();
+    app(\App\Services\Inventory::class)->add(
+        \App\Models\User::query()->latest('id')->firstOrFail(),
+        \App\Models\Item::query()->where('slug', 'toy_mouse')->firstOrFail(),
+    );
+    $this->withToken($this->token)->postJson('/api/v1/yard/place', ['item' => 'toy_yarn', 'x' => 2, 'y' => 2])->assertCreated();
+    $this->withToken($this->token)->postJson('/api/v1/yard/place', ['item' => 'toy_mouse', 'x' => 2, 'y' => 2])
+        ->assertStatus(422)->assertJsonPath('error', 'tile_taken');
+    $this->withToken($this->token)->postJson('/api/v1/yard/place', ['item' => 'toy_mouse', 'x' => 99, 'y' => 0])
+        ->assertStatus(422);
+});

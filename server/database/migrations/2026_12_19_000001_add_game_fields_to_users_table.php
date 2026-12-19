@@ -17,13 +17,14 @@ return new class extends Migration
             $table->timestamp('last_fed_at')->nullable();
             $table->unsignedTinyInteger('sitter_tokens')->default(0);
             $table->timestamp('last_visit_ended_at')->nullable();
+            $table->unsignedBigInteger('first_bond_cat_id')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['auth_provider', 'locale', 'last_login_at', 'last_fed_at', 'sitter_tokens', 'last_visit_ended_at']);
+            $table->dropColumn(['auth_provider', 'locale', 'last_login_at', 'last_fed_at', 'sitter_tokens', 'last_visit_ended_at', 'first_bond_cat_id']);
         });
     }
 };

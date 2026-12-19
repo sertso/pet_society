@@ -13,7 +13,7 @@ const BOWL = { x: -0.3, y: -0.9 };
 const EAT_SPOT = { x: -0.3, y: -0.32 };
 const GATE_PATH = [{ x: 3.7, y: -0.6 }, { x: 2.85, y: -0.6 }, { x: 0.7, y: -0.5 }, EAT_SPOT];
 const FOODS = ['food_common', 'food_uncommon', 'food_rare', 'food_epic', 'food_legendary'];
-const TICK_MS = 4000;
+const TICK_MS = 8000;
 
 export class YardScene extends Phaser.Scene {
   private api = new Api();
@@ -21,6 +21,8 @@ export class YardScene extends Phaser.Scene {
   private cat: CatActor | null = null;
   private visit: Visit | null = null;
   private busy = false;
+  private ticking = false;
+  private collecting = false;
   private goldText!: Phaser.GameObjects.Text;
   private tray!: Phaser.GameObjects.Container;
   private hint!: Phaser.GameObjects.Text;
@@ -101,9 +103,11 @@ export class YardScene extends Phaser.Scene {
   }
 
   private async tick() {
-    if (this.busy) return;
+    if (this.busy || this.ticking) return;
+    this.ticking = true;
     try {
       const { visit } = await this.api.tick();
+      if (this.busy) return; // state changed while the request was in flight
       if (!this.visit && visit) {
         await this.showVisitor(visit, false);
       } else if (this.visit && !visit && this.cat && this.visit.status === 'arrived') {
@@ -111,6 +115,8 @@ export class YardScene extends Phaser.Scene {
       }
     } catch (e) {
       if (!(e instanceof ApiError)) this.hint.setText('Connection lost…');
+    } finally {
+      this.ticking = false;
     }
   }
 
@@ -122,6 +128,7 @@ export class YardScene extends Phaser.Scene {
       meta = await loadCat(this, visit.cat);
     } catch {
       this.hint.setText(`Art for ${visit.cat} is not in this build yet.`);
+      this.visit = null;
       this.busy = false;
       return;
     }
@@ -149,9 +156,11 @@ export class YardScene extends Phaser.Scene {
     if (!this.visit || !this.cat || this.busy) return;
     this.busy = true;
     this.drawTray();
+    let fed = false;
     try {
       const { visit } = await this.api.feed(this.visit.id, food);
       this.visit = visit;
+      fed = true;
       await this.refresh();
       this.cat.play('eat', 'S');
       this.hint.setText('Nom nom…');
@@ -161,10 +170,10 @@ export class YardScene extends Phaser.Scene {
       await this.cat.once(change > 0 ? 'happy' : change < 0 ? 'unhappy' : 'look_around', 'S');
       this.cat.play('sit_idle', 'S');
       this.hint.setText(change > 0 ? `Bonding +${change}! Tap the coin.` : change < 0 ? 'It did not like that food… Tap the coin.' : 'Tap the coin.');
-      this.dropCoin();
     } catch (e) {
       this.hint.setText((e as Error).message);
     } finally {
+      if (fed) this.dropCoin();
       this.busy = false;
       this.drawTray();
     }
@@ -180,7 +189,8 @@ export class YardScene extends Phaser.Scene {
   }
 
   private async collect() {
-    if (!this.visit) return;
+    if (!this.visit || this.collecting) return;
+    this.collecting = true;
     const coin = this.coin;
     this.coin = null;
     try {
@@ -194,6 +204,13 @@ export class YardScene extends Phaser.Scene {
       await this.leave();
     } catch (e) {
       this.hint.setText((e as Error).message);
+      // Put the coin back so the player can try again.
+      if (coin?.active) {
+        this.coin = coin;
+        coin.once('pointerdown', () => void this.collect());
+      }
+    } finally {
+      this.collecting = false;
     }
   }
 

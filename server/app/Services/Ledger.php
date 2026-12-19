@@ -17,12 +17,23 @@ class Ledger
 
     public function credit(User $user, string $currency, int $amount, string $reason, ?Model $source = null): LedgerEntry
     {
+        $this->assertPositive($amount);
+
         return $this->apply($user, $currency, $amount, $reason, $source);
     }
 
     public function debit(User $user, string $currency, int $amount, string $reason, ?Model $source = null): LedgerEntry
     {
+        $this->assertPositive($amount);
+
         return $this->apply($user, $currency, -$amount, $reason, $source);
+    }
+
+    private function assertPositive(int $amount): void
+    {
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('Ledger amounts must be positive; use credit or debit.');
+        }
     }
 
     private function apply(User $user, string $currency, int $delta, string $reason, ?Model $source): LedgerEntry

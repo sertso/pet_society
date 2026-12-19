@@ -11,8 +11,11 @@ class Inventory
 {
     public function add(User $user, Item $item, int $count = 1): void
     {
-        $row = InventoryItem::firstOrCreate(['user_id' => $user->id, 'item_id' => $item->id], ['count' => 0]);
-        $row->increment('count', $count);
+        InventoryItem::query()->upsert(
+            [['user_id' => $user->id, 'item_id' => $item->id, 'count' => $count, 'created_at' => now(), 'updated_at' => now()]],
+            ['user_id', 'item_id'],
+            ['count' => \Illuminate\Support\Facades\DB::raw('inventory.count + '.(int) $count), 'updated_at' => now()],
+        );
     }
 
     public function take(User $user, Item $item, int $count = 1): void

@@ -81,6 +81,11 @@ return [
         'moon_cat' => ['Luna', 'legendary', 'toy_scratch_post'],
     ],
 
+    'yard' => [
+        'max_slots' => 12, // grows with yard expansion later; expansion never changes odds
+        'size' => 8,       // tiles per side for x/y validation
+    ],
+
     'wallet' => [
         'starting_gold' => 50,
     ],

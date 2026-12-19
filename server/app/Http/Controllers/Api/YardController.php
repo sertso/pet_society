@@ -47,8 +47,8 @@ class YardController extends Controller
     {
         $data = $request->validate([
             'item' => ['required', 'string', 'exists:items,slug'],
-            'x' => ['required', 'integer', 'between:0,63'],
-            'y' => ['required', 'integer', 'between:0,63'],
+            'x' => ['required', 'integer', 'between:0,'.(config('porchlings.yard.size') - 1)],
+            'y' => ['required', 'integer', 'between:0,'.(config('porchlings.yard.size') - 1)],
         ]);
         $slot = $yard->place($request->user(), Item::where('slug', $data['item'])->firstOrFail(), $data['x'], $data['y']);
 

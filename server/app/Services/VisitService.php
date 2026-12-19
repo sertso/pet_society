@@ -98,7 +98,9 @@ class VisitService
     {
         return DB::transaction(function () use ($user, $visit, $food) {
             $visit = Visit::whereKey($visit->id)->lockForUpdate()->first();
-            if ($visit->user_id !== $user->id || $visit->status !== 'arrived') {
+            $patience = (int) config('porchlings.visits.patience_seconds');
+            if ($visit->user_id !== $user->id || $visit->status !== 'arrived'
+                || $visit->arrived_at->diffInSeconds(now()) > $patience) {
                 throw new GameRuleException('visit_not_waiting', 'This cat is not waiting for food.');
             }
             if ($food->type !== 'food') {
@@ -157,14 +159,16 @@ class VisitService
         return $change;
     }
 
-    /** Fast first bond: until the player has a bonded cat, the cat closest to bonding gets the boost. */
+    /** Fast first bond: the first cat a new player feeds gets the boost until any cat bonds. */
     private function isFirstBond(User $user, PlayerCat $pc): bool
     {
         if ($user->playerCats()->where('status', 'bonded')->exists()) {
             return false;
         }
-        $leader = $user->playerCats()->orderByDesc('bonding')->orderBy('id')->first();
+        if ($user->first_bond_cat_id === null) {
+            $user->forceFill(['first_bond_cat_id' => $pc->cat_id])->save();
+        }
 
-        return $leader === null || $leader->id === $pc->id || (float) $leader->bonding === 0.0;
+        return $user->first_bond_cat_id === $pc->cat_id;
     }
 }

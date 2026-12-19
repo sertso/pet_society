@@ -95,3 +95,32 @@ it('does not let one player touch another player\'s visit', function () {
     $this->withToken($other)->postJson('/api/v1/yard/feed', ['visit_id' => $visit['id'], 'food' => 'food_common'])
         ->assertNotFound();
 });
+
+it('gives the first-bond boost to one cat only', function () {
+    $svc = app(\App\Services\VisitService::class);
+    $cats = Cat::where('rarity', 'common')->take(2)->get();
+    app(\App\Services\Inventory::class)->add($this->user, \App\Models\Item::where('slug', 'food_common')->first(), 5);
+    $feed = function (Cat $cat) use ($svc) {
+        $v = $this->user->visits()->create(['cat_id' => $cat->id, 'status' => 'arrived', 'arrived_at' => now()]);
+        fakeRandom(ints: [1]);
+
+        return $svc->feed($this->user->fresh(), $v, \App\Models\Item::where('slug', 'food_common')->first())->bonding_change;
+    };
+    expect($feed($cats[0]))->toEqual(3.0)
+        ->and($feed($cats[1]))->toEqual(1.0)
+        ->and($feed($cats[0]))->toEqual(3.0);
+});
+
+it('bonds a cat at 10 and caps bonding there', function () {
+    $svc = app(\App\Services\VisitService::class);
+    $cat = Cat::where('rarity', 'common')->first();
+    $food = \App\Models\Item::where('slug', 'food_legendary')->first();
+    app(\App\Services\Inventory::class)->add($this->user, $food, 5);
+    for ($i = 0; $i < 3; $i++) {
+        $v = $this->user->visits()->create(['cat_id' => $cat->id, 'status' => 'arrived', 'arrived_at' => now()]);
+        fakeRandom(ints: [1]);
+        $svc->feed($this->user->fresh(), $v, $food);
+    }
+    $pc = PlayerCat::where('user_id', $this->user->id)->where('cat_id', $cat->id)->first();
+    expect($pc->bonding)->toEqual(10.0)->and($pc->status)->toBe('bonded');
+});

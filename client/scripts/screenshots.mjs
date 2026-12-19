@@ -28,7 +28,7 @@ await page.waitForTimeout(2500);
 await page.screenshot({ path: `${out}/1-empty-yard.png` });
 
 execSync(`php artisan porchlings:dev-visit ${cat}`, { cwd: serverDir, stdio: 'inherit' });
-await page.waitForTimeout(4500 + 4000); // next tick + walk in
+await page.waitForTimeout(8500 + 4500); // next tick + walk in
 await page.screenshot({ path: `${out}/2-cat-arrives.png` });
 await page.waitForTimeout(4000);
 await page.screenshot({ path: `${out}/3-cat-waiting.png` });
