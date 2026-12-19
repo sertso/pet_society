@@ -59,6 +59,7 @@ class CatCare
     public function assignFreeBeds(User $user): void
     {
         DB::transaction(function () use ($user) {
+            User::whereKey($user->id)->lockForUpdate()->first(); // lock order: user, then player_cats
             $cats = $user->playerCats()->where('status', 'bonded')->whereNull('bed_item_id')->with('cat')->lockForUpdate()->get()
                 ->sortByDesc(fn (PlayerCat $pc) => $pc->cat->tier());
             foreach ($cats as $pc) {

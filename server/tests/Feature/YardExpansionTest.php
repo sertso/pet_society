@@ -113,3 +113,36 @@ it('lets the player release a resident so a waiting cat moves in, or costs the w
     ($this->api)()->postJson("/api/v1/cats/{$a->slug}/release", ['for' => $cats[2]->slug])->assertStatus(422);
     expect($pc($a)->status)->toBe('bonded'); // rolled back
 });
+
+it('refuses a pack of beds that would not fit and returns the bed of a released cat to the inventory', function () {
+    // Starter bed + 3 = 4 = base room; 4 more would overflow.
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common', 'quantity' => 4])
+        ->assertStatus(422)->assertJsonPath('error', 'no_bed_room');
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common', 'quantity' => 3])->assertOk();
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 4);
+
+    $cat = Cat::orderBy('id')->first();
+    PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $cat->id, 'status' => 'bonded', 'bonding' => 10, 'visits_count' => 10]);
+    ($this->api)()->getJson('/api/v1/state'); // takes a bed
+    expect(PlayerCat::where('cat_id', $cat->id)->value('bed_item_id'))->not->toBeNull();
+
+    ($this->api)()->postJson("/api/v1/cats/{$cat->slug}/release")->assertOk();
+    expect(PlayerCat::where('cat_id', $cat->id)->value('bed_item_id'))->toBeNull();
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 4)
+        ->assertJsonPath('expansion.bed_spots', 4);
+});
+
+it('gives players from before beds-as-items a bed for each resident and a starter bed', function () {
+    $rare = Cat::where('rarity', 'rare')->first();
+    PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $rare->id, 'status' => 'bonded', 'bonding' => 10, 'visits_count' => 10]);
+    $this->user->inventory()->delete(); // an old player: no beds anywhere
+    $old = User::factory()->create();
+
+    (require database_path('migrations/2026_12_19_000006_give_existing_players_a_bed.php'))->up();
+
+    expect(PlayerCat::where('cat_id', $rare->id)->first()->bed_item_id)
+        ->toBe(\App\Models\Item::where('slug', 'bed_rare')->value('id'));
+    $bed = \App\Models\Item::where('slug', 'bed_common')->value('id');
+    expect(\Illuminate\Support\Facades\DB::table('inventory')->where('user_id', $old->id)->where('item_id', $bed)->value('count'))->toBe(1)
+        ->and(\Illuminate\Support\Facades\DB::table('inventory')->where('user_id', $this->user->id)->count())->toBe(0);
+});

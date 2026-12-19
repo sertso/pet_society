@@ -198,11 +198,11 @@ class VisitService
     private function settleWaitingCat(User $user, Visit $visit): void
     {
         $cfg = config('porchlings.bonding');
+        $user = User::whereKey($user->id)->lockForUpdate()->first(); // user before player_cat, like release()
         $pc = PlayerCat::where('user_id', $user->id)->where('cat_id', $visit->cat_id)->lockForUpdate()->first();
         if (! $pc || $pc->status === 'bonded' || $pc->bonding < $cfg['bonded_at']) {
             return;
         }
-        $user = User::whereKey($user->id)->lockForUpdate()->first();
         if ($user->playerCats()->where('status', 'bonded')->count() < $this->expansion->bedSpots($user)) {
             $pc->forceFill(['status' => 'bonded'])->save();
             $this->care->assignFreeBeds($user);
