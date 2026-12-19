@@ -28,5 +28,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/yard/expand', [YardController::class, 'expand']);
         Route::post('/shop/buy', [ShopController::class, 'buy']);
         Route::patch('/cats/{cat}', [CatController::class, 'update']);
+        Route::post('/cats/{cat}/release', [CatController::class, 'release']);
     });
 });

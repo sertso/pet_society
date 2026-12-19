@@ -38,7 +38,7 @@ export type GameState = {
   leave_warning: { cat: string; name: string } | null;
   visit: Visit | null;
   visits: Visit[];
-  expansion: { left: boolean; right: boolean; bowls: number; bed_spots: number; prices: { left: number; right: number } };
+  expansion: { left: boolean; right: boolean; bowls: number; bed_spots: number; beds: number; bed_room: number; prices: { left: number; right: number } };
   catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[] };
 };
 
@@ -86,6 +86,9 @@ export class Api {
     return this.request<{ cat: string; name: string | null; bed: string | null; bonding: number }>('PATCH', `/cats/${encodeURIComponent(cat)}`, changes);
   }
   place(item: string, x: number, y: number) { return this.request<{ slot_id: number }>('POST', '/yard/place', { item, x, y }); }
+  release(cat: string, forCat?: string) {
+    return this.request<{ released: string; moved_in: string | null }>('POST', `/cats/${encodeURIComponent(cat)}/release`, forCat ? { for: forCat } : {});
+  }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
   private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {

@@ -25,6 +25,7 @@ class VisitService
         private Inventory $inventory,
         private Decay $decay,
         private YardExpansion $expansion,
+        private CatCare $care,
     ) {}
 
     /** The first visit in the yard (older clients show one visitor). */
@@ -167,6 +168,7 @@ class VisitService
                 'gold_left' => self::goldDrop($this->random->int($min, $max), (int) $food->tier, $cat->tier(), config('porchlings.gold_by_tier_diff')),
             ])->save();
             $user->forceFill(['last_fed_at' => now()])->save();
+            $this->care->assignFreeBeds($user);
             $this->decay->recordFeeding($user);
 
             return $visit;
@@ -181,11 +183,33 @@ class VisitService
                 throw new GameRuleException('nothing_to_collect', 'There is no gold to collect.');
             }
             $this->ledger->credit($user, 'gold', $visit->gold_left, 'visit', $visit);
+            $this->settleWaitingCat($user, $visit);
             $visit->forceFill(['status' => 'collected', 'ended_at' => now()])->save();
             $user->forceFill(['last_visit_ended_at' => now()])->save();
 
             return $visit;
         });
+    }
+
+    /**
+     * A cat that reached full bonding without a free bed moves in if a bed is free by the time its
+     * coin is collected; otherwise it goes home and loses `bonding.no_room_penalty`.
+     */
+    private function settleWaitingCat(User $user, Visit $visit): void
+    {
+        $cfg = config('porchlings.bonding');
+        $pc = PlayerCat::where('user_id', $user->id)->where('cat_id', $visit->cat_id)->lockForUpdate()->first();
+        if (! $pc || $pc->status === 'bonded' || $pc->bonding < $cfg['bonded_at']) {
+            return;
+        }
+        $user = User::whereKey($user->id)->lockForUpdate()->first();
+        if ($user->playerCats()->where('status', 'bonded')->count() < $this->expansion->bedSpots($user)) {
+            $pc->forceFill(['status' => 'bonded'])->save();
+            $this->care->assignFreeBeds($user);
+
+            return;
+        }
+        $pc->forceFill(['bonding' => max($cfg['min'], $pc->bonding - (float) $cfg['no_room_penalty'])])->save();
     }
 
     /** Gold left by a fed cat: less when the food is below the cat's tier (config gold_by_tier_diff). */

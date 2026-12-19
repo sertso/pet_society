@@ -52,8 +52,9 @@ day 7 median 65 (was 87); nobody runs out of food and gold.
 
 ## Bed spots and yard expansion (2026-12-19)
 
-A cat moves in only while a bed spot is free: 6 in the base yard, +6 with the right-side
-expansion (600 gold). The left side (400 gold) adds a second bowl (two visitors at once).
+A cat moves in only with a free bed (1 bed = 1 cat, owner 2026-12-19). One Cozy box is free;
+more beds are bought (20 to 2000 gold). Room: 4 beds in the base yard, +4 with the right-side
+expansion (600 gold). A cat that reaches 10 with no free bed loses 1 bonding at collect. The left side (400 gold) adds a second bowl (two visitors at once).
 The simulator does not model either yet, so "all 15 bonded" above assumes unlimited room.
 
 ## Levers (owner decision 2026-12-19: keep the current pace; revisit only with tester data)

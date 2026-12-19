@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Date;
 
 beforeEach(function () {
     $this->seed(CatalogSeeder::class);
+    config(['porchlings.starter_items' => ['food_common' => 5]]); // no starter bed: these tests manage beds
     $res = $this->postJson('/api/v1/auth/guest')->assertCreated();
     $this->token = $res->json('token');
     $this->user = User::find($res->json('user_id'));

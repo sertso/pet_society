@@ -122,13 +122,25 @@ export function openShop({ state, onBuy, onExpand }: ShopActions): void {
     } else if (tab === 'yard') {
       const sides: ['left' | 'right', string, string][] = [
         ['left', 'Left side', 'A 2nd food bowl: two cats visit at once'],
-        ['right', 'Right side', 'Room for 6 more cats to live here'],
+        ['right', 'Right side', 'Room for 4 more beds'],
       ];
       for (const [side, name, sub] of sides) {
         const open = s.expansion[side];
         const price = s.expansion.prices[side];
         grid.append(card(null, side === 'left' ? '🥣' : '🛏️', name, sub, open ? '✓ Open' : `${price} 🪙`, open || s.wallet.gold < price,
           () => void act(() => onExpand(side))));
+      }
+      const full = s.expansion.beds >= s.expansion.bed_room;
+      const note = document.createElement('p');
+      note.className = 'shop-soon';
+      note.style.padding = '8px 6px';
+      note.style.fontSize = '14px';
+      note.textContent = `Beds: ${s.expansion.beds} of ${s.expansion.bed_room}. One bed = one cat that lives here.`;
+      grid.append(note);
+      for (const item of s.catalog.items.filter((i) => i.type === 'bed' && i.gold_price !== null)) {
+        const price = item.gold_price ?? 0;
+        grid.append(card(`assets/items/${item.slug}.png`, '', item.name, full ? 'No room for another bed' : `You have ${owned(item.slug)}`,
+          `${price} 🪙`, full || s.wallet.gold < price, () => void act(() => onBuy(item.slug, 1))));
       }
     } else {
       const soon = document.createElement('p');

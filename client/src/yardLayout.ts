@@ -5,8 +5,12 @@ export type Expansion = { left: boolean; right: boolean };
 
 const EXT = 2.5;
 
-const BASE_SPOTS: Pt[] = [{ x: -1.4, y: 1.3 }, { x: 0.6, y: 1.6 }, { x: -2.2, y: -0.6 }, { x: 1.6, y: 0.4 }, { x: -1.2, y: -1.9 }, { x: 1.3, y: -2.0 }];
-const RIGHT_SPOTS: Pt[] = [{ x: 3.6, y: 1.9 }, { x: 4.5, y: 1.1 }, { x: 3.7, y: 0.5 }, { x: 4.7, y: -2.2 }, { x: 3.6, y: -2.4 }, { x: 3.4, y: 2.4 }];
+// Bed spots: 1 bed = 1 cat (server config yard.bed_room 4, right side +4).
+const BASE_BEDS: Pt[] = [{ x: -1.8, y: 1.6 }, { x: 0.6, y: 1.8 }, { x: -2.1, y: -0.6 }, { x: 1.6, y: 0.3 }];
+const RIGHT_BEDS: Pt[] = [{ x: 3.6, y: 1.9 }, { x: 4.5, y: 1.0 }, { x: 4.6, y: -2.1 }, { x: 3.6, y: -2.4 }];
+// Open grass where residents like to stroll.
+const BASE_WANDER: Pt[] = [{ x: 0.2, y: 0.7 }, { x: -0.9, y: 0.1 }, { x: 1.0, y: -1.5 }, { x: -1.6, y: -1.4 }, { x: 0.9, y: 1.0 }, { x: -0.6, y: -1.9 }];
+const RIGHT_WANDER: Pt[] = [{ x: 4.0, y: 0.1 }, { x: 4.0, y: -1.4 }, { x: 3.3, y: 1.2 }];
 
 export type Bowl = { bowl: Pt; eat: Pt; coin: Pt; path: Pt[] };
 
@@ -16,7 +20,8 @@ export type YardLayout = {
   gateX: number;
   outsideX: number;
   bowls: Bowl[];
-  restSpots: Pt[];
+  bedSpots: Pt[];
+  wander: Pt[];
   /** World extent along the screen's horizontal axis ((x + y) / √2), for camera bounds. */
   minRight: number;
   maxRight: number;
@@ -46,7 +51,8 @@ export function yardLayout(e: Expansion): YardLayout {
     gateX,
     outsideX: gateX + 0.15,
     bowls,
-    restSpots: e.right ? [...BASE_SPOTS, ...RIGHT_SPOTS] : BASE_SPOTS,
+    bedSpots: e.right ? [...BASE_BEDS, ...RIGHT_BEDS] : BASE_BEDS,
+    wander: e.right ? [...BASE_WANDER, ...RIGHT_WANDER] : BASE_WANDER,
     minRight: (-3 + yMin) * r,
     maxRight: (xMax + 3) * r,
   };

@@ -266,7 +266,8 @@ if EMPTY:
     rig = bpy.data.objects.get('cat_rig')
     drop = [o for o in bpy.data.objects if o.name.split('.')[0] in
             ('sleepbody', 'sleephead', 'sleepearL', 'sleepearR', 'sleeptail', 'sleepeye',
-             'bowl', 'bowlin', 'kib', 'yarn', 'yarnw', 'yarnthread', 'coin')
+             'bowl', 'bowlin', 'kib', 'yarn', 'yarnw', 'yarnthread', 'coin',
+             'bedbase', 'bedrim', 'bedcush')  # beds are game items now (1 bed = 1 cat)
             or (rig is not None and (o == rig or o.parent == rig))]
     for o in drop:
         bpy.data.objects.remove(o, do_unlink=True)

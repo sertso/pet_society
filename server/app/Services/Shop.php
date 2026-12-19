@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class Shop
 {
-    public function __construct(private Ledger $ledger, private Inventory $inventory) {}
+    public function __construct(private Ledger $ledger, private Inventory $inventory, private YardExpansion $expansion) {}
 
     /** Gold purchases only for now; paid currency stays behind a flag (CLAUDE.md). */
     public function buyWithGold(User $user, Item $item, int $quantity): void
@@ -18,6 +18,12 @@ class Shop
             throw new GameRuleException('not_for_gold', 'This item cannot be bought with gold.');
         }
         DB::transaction(function () use ($user, $item, $quantity) {
+            if ($item->type === 'bed') {
+                $user = User::whereKey($user->id)->lockForUpdate()->first();
+                if ($this->expansion->bedsOwned($user) + $quantity > $this->expansion->bedRoom($user)) {
+                    throw new GameRuleException('no_bed_room', 'No room for another bed. Open the right side of the yard.');
+                }
+            }
             $this->ledger->debit($user, 'gold', $item->gold_price * $quantity, 'shop', $item);
             $this->inventory->add($user, $item, $quantity);
         });

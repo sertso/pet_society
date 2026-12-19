@@ -10,6 +10,13 @@ use Illuminate\Support\Facades\DB;
 
 class CatController extends Controller
 {
+    public function release(Request $request, string $cat, CatCare $care): JsonResponse
+    {
+        $data = $request->validate(['for' => ['sometimes', 'nullable', 'string', 'max:64']]);
+
+        return response()->json($care->release($request->user(), $cat, $data['for'] ?? null));
+    }
+
     public function update(Request $request, string $cat, CatCare $care): JsonResponse
     {
         $data = $request->validate([

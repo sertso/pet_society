@@ -1,3 +1,5 @@
+import { setSoundOn, soundOn } from './sfx';
+
 // Settings overlay: Player ID and account deletion (Google Play requires in-app deletion).
 export type SettingsActions = { playerId: number; server: string; onServer: () => void; onDelete: () => Promise<void> };
 
@@ -23,12 +25,22 @@ export function openSettings({ playerId, server, onServer, onDelete }: SettingsA
     wrap.remove();
     onServer();
   });
+  const sound = document.createElement('button');
+  sound.type = 'button';
+  sound.style.width = '100%';
+  sound.style.marginBottom = '10px';
+  const label = () => (sound.textContent = `Sound: ${soundOn() ? 'on' : 'off'}`);
+  label();
+  sound.addEventListener('click', () => {
+    setSoundOn(!soundOn());
+    label();
+  });
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close';
   const row = document.createElement('div');
   row.append(close);
-  box.append(title, id, srv, del, row);
+  box.append(title, id, sound, srv, del, row);
   wrap.append(box);
   document.body.append(wrap);
   const done = () => wrap.remove();

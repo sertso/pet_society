@@ -58,6 +58,9 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 - Every bonded cat needs its own bed. Bed tiers match rarities; a cat needs a bed of its tier or higher.
 - Rarer beds cost more gold or paid currency.
 - **Bed blueprints:** Common to Epic beds can also be crafted with mini-game tokens. Legendary beds are bought, with the gold price reachable by free players.
+- **1 bed = 1 cat** (owner 2026-12-19). New players get one free Cozy box. More beds are bought in the Shop (Yard tab). The base yard fits 4 beds; the right-side expansion adds room for 4 more (`yard.bed_room`, `expansion.right.bed_room`). Beds are placed automatically: higher-tier cats get the cheapest free bed of their tier or higher, else the best one left.
+- **No free bed at 10 bonding** (owner 2026-12-19): the player is told, and may buy a bed or let a resident go (the resident's bed goes back to inventory; it leaves with bonding 4). If neither happens before the coin is collected, the waiting cat loses `bonding.no_room_penalty` (1) and goes home. It keeps visiting.
+- Letting a cat go: from the cat card, "Let go" (tap twice). `POST /cats/{cat}/release {for?}`.
 
 ## Yard
 - Starts with one food spot.
@@ -125,6 +128,8 @@ Rules: food and toys are gold-only; paid currency never buys randomness; no forc
 | POST | /yard/collect | collect gold |
 | POST | /yard/place, /yard/remove | place or remove items |
 | POST | /cats/{id}/pet | petting |
+| POST | /cats/{id}/release | let a resident go, optionally to make room for a waiting cat |
+| POST | /yard/expand | open the left or right side |
 | PATCH | /cats/{id} | name, bed, clothes |
 | POST | /shop/buy | buy with gold or paid currency |
 | GET | /album | album |

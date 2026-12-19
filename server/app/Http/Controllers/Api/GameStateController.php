@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\VisitResource;
 use App\Models\Cat;
 use App\Models\Item;
+use App\Services\CatCare;
 use App\Services\Decay;
 use App\Services\VisitService;
 use App\Services\YardExpansion;
@@ -14,10 +15,11 @@ use Illuminate\Http\Request;
 
 class GameStateController extends Controller
 {
-    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion): JsonResponse
+    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion, CatCare $care): JsonResponse
     {
         $user = $request->user();
         $decayed = $decay->apply($user);
+        $care->assignFreeBeds($user);
         $user->refresh()->forceFill(['last_login_at' => now()])->save();
         $active = $visits->active($user)->load('cat');
         $warn = $decay->nextToLeave($user);

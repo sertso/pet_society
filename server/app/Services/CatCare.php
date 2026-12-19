@@ -13,7 +13,67 @@ use Illuminate\Support\Facades\DB;
 /** Naming a bonded cat and giving it a bed. */
 class CatCare
 {
-    public function __construct(private Inventory $inventory, private NameFilter $names) {}
+    public function __construct(private Inventory $inventory, private NameFilter $names, private YardExpansion $expansion) {}
+
+    /**
+     * Let a resident go (it becomes a visitor again later, bed back to inventory). With $for, the
+     * cat waiting at full bonding for a bed moves in right away.
+     *
+     * @return array{released: string, moved_in: ?string}
+     */
+    public function release(User $user, string $catSlug, ?string $for = null): array
+    {
+        return DB::transaction(function () use ($user, $catSlug, $for) {
+            $user = User::whereKey($user->id)->lockForUpdate()->first();
+            $pc = PlayerCat::whereKey($this->bonded($user, $catSlug)->id)->lockForUpdate()->first();
+            if ($pc->bed_item_id) {
+                $this->inventory->add($user, Item::find($pc->bed_item_id));
+            }
+            // Like a cat that left by decay: it may visit again, with bonding just below the leave line.
+            $leftAt = max(0, (float) config('porchlings.bonding.leaves_below') - 1);
+            $pc->forceFill(['status' => 'left', 'bed_item_id' => null, 'bonding' => min($pc->bonding, $leftAt)])->save();
+
+            $movedIn = null;
+            if ($for !== null) {
+                $cat = Cat::where('slug', $for)->first();
+                $waiting = $cat ? PlayerCat::where('user_id', $user->id)->where('cat_id', $cat->id)->lockForUpdate()->first() : null;
+                if (! $waiting || $waiting->status === 'bonded' || $waiting->bonding < config('porchlings.bonding.bonded_at')) {
+                    throw new GameRuleException('not_waiting', 'That cat is not waiting for a bed.');
+                }
+                if ($user->playerCats()->where('status', 'bonded')->count() < $this->expansion->bedSpots($user)) {
+                    $waiting->forceFill(['status' => 'bonded'])->save();
+                    $movedIn = $for;
+                }
+            }
+
+            $this->assignFreeBeds($user);
+
+            return ['released' => $catSlug, 'moved_in' => $movedIn];
+        });
+    }
+
+    /**
+     * Every bonded cat sleeps in its own bed: give cats without one a free bed from the inventory,
+     * the cheapest that matches their tier, else the best there is.
+     */
+    public function assignFreeBeds(User $user): void
+    {
+        DB::transaction(function () use ($user) {
+            $cats = $user->playerCats()->where('status', 'bonded')->whereNull('bed_item_id')->with('cat')->lockForUpdate()->get()
+                ->sortByDesc(fn (PlayerCat $pc) => $pc->cat->tier());
+            foreach ($cats as $pc) {
+                $free = $user->inventory()->where('count', '>', 0)->with('item')->get()
+                    ->filter(fn ($row) => $row->item->type === 'bed')->map(fn ($row) => $row->item);
+                if ($free->isEmpty()) {
+                    return;
+                }
+                $tier = $pc->cat->tier();
+                $bed = $free->filter(fn (Item $b) => $b->tier >= $tier)->sortBy('tier')->first() ?? $free->sortByDesc('tier')->first();
+                $this->inventory->take($user, $bed);
+                $pc->forceFill(['bed_item_id' => $bed->id])->save();
+            }
+        });
+    }
 
     public function bonded(User $user, string $catSlug): PlayerCat
     {

@@ -26,6 +26,9 @@ return [
         'leaves_below' => 5,
         'by_tier_diff' => [-4 => -1, -3 => -1, -2 => 0, -1 => 0, 0 => 1, 1 => 2, 2 => 3, 3 => 3, 4 => 3],
         'first_bond_multiplier' => 3,
+        // Owner 2026-12-19: a cat at full bonding with no free bed waits; if the player does not let
+        // another cat go before collecting its coin, it loses this much bonding.
+        'no_room_penalty' => 1,
     ],
 
     // Gold a fed cat leaves is its rarity's gold range times this factor, by (food tier - cat tier).
@@ -107,13 +110,13 @@ return [
         'max_slots' => 12, // grows with yard expansion later; expansion never changes odds
         'size' => 8,       // tiles per side for x/y validation
         'bowls' => 1,      // visitors at the same time
-        'bed_spots' => 6,  // bonded cats that can live in the yard
+        'bed_room' => 4,   // beds that fit in the yard; owner 2026-12-19: 1 bed = 1 cat
     ],
 
     // Yard expansion (gold; paid currency stays off until billing is approved). Never changes odds.
     'expansion' => [
-        'left' => ['gold' => 400, 'bowls' => 1, 'bed_spots' => 0],
-        'right' => ['gold' => 600, 'bowls' => 0, 'bed_spots' => 6],
+        'left' => ['gold' => 400, 'bowls' => 1, 'bed_room' => 0],
+        'right' => ['gold' => 600, 'bowls' => 0, 'bed_room' => 4],
     ],
 
     'wallet' => [
@@ -122,5 +125,6 @@ return [
 
     'starter_items' => [
         'food_common' => 5,
+        'bed_common' => 1, // the first cat's bed
     ],
 ];
