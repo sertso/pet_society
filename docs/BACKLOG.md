@@ -8,7 +8,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 3. ~~Design + art pipeline~~ DONE 2026-12-19: owner approved toy-like 3D renders from code-built Blender (art/blender). 15 MVP cats, 19 shared animations, 26 yard items, hat overlay.
 4. Balance simulation DONE (porchlings:simulate, docs/BALANCE.md). Left: owner picks the pacing lever.
 5. ~~Laravel 13 API skeleton~~ DONE (server/): guest auth, ledger, catalog from config, visits/feed/collect, shop, yard place, Pest, CI. Google sign-in server side DONE (POST /auth/google, /auth/google/link; stores only Google `sub`), logout, DELETE /account. Left: (owner) Google Cloud OAuth clients (web client id goes in GOOGLE_CLIENT_IDS; Android client with debug/upload/Play signing SHA-1); client sign-in via Credential Manager (`serverClientId` = web client id; not legacy GoogleSignIn); optional server nonce.
-6. Phaser + TS + Capacitor client skeleton: isometric yard scene + API client DONE (client/). Left: Capacitor Android project, Android build in CI, decide asset hosting (cat atlases ~2-3 MB each; Git LFS or download on demand).
+6. Phaser + TS + Capacitor client skeleton: isometric yard scene + API client DONE (client/). Capacitor Android + CI debug APK DONE. All 15 MVP cat atlases (~4 MB each, ~60 MB) ship inside the app for now (plain git). Revisit before more cats: download on demand or Play Asset Delivery.
 
 ## P1: MVP
 7. Visits: /yard/tick, rarity roll, cat walk-in, feed choice, gold drop and collect.
