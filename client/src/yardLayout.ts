@@ -16,6 +16,9 @@ const SPARE_BEDS: Pt[] = [{ x: 0.6, y: 1.8 }, { x: -2.1, y: -0.6 }, { x: 1.6, y:
 // Open grass where residents like to stroll.
 const BASE_WANDER: Pt[] = [{ x: 0.2, y: 0.7 }, { x: -0.9, y: 0.1 }, { x: 1.0, y: -1.5 }, { x: -1.6, y: -1.4 }, { x: 0.9, y: 1.0 }, { x: -0.6, y: -1.9 }];
 
+// All bowls stand in one row along the yard's depth (owner: added bowls must line up with the first).
+const BOWL_X = -0.3;
+
 export type Bowl = { bowl: Pt; eat: Pt; coin: Pt; path: Pt[] };
 
 export type YardLayout = {
@@ -46,15 +49,15 @@ export function yardLayout(e: Expansion): YardLayout {
   const gate = { x: gateX, y: -0.6 };
   const eat0 = { x: -0.3, y: -0.32 };
   const coinOf = (eat: Pt) => ({ x: eat.x + 0.45, y: eat.y - 0.35 });
-  const bowls: Bowl[] = [{ bowl: { x: -0.3, y: -0.9 }, eat: eat0, coin: coinOf(eat0), path: [outside, gate, { x: 0.7, y: -0.5 }, eat0] }];
+  const bowls: Bowl[] = [{ bowl: { x: BOWL_X, y: -0.9 }, eat: eat0, coin: coinOf(eat0), path: [outside, gate, { x: 0.7, y: -0.5 }, eat0] }];
   const wander = [...BASE_WANDER];
   // One bowl in the middle of each left strip; cats walk down the stepping stones at x 1.3.
   for (let k = 1; k <= l; k++) {
     const y = -3 - LSTEP * (k - 0.5);
-    const bowl = { x: 0.4, y: y + 0.4 }; // a little back from the front fence
-    const eat = { x: 0.4, y: bowl.y + 0.58 };
+    const bowl = { x: BOWL_X, y: y + 0.4 }; // in line with the first bowl, a little back from the fence
+    const eat = { x: BOWL_X, y: bowl.y + 0.58 };
     bowls.push({ bowl, eat, coin: coinOf(eat), path: [outside, gate, { x: 1.05, y: -0.85 }, { x: 1.3, y: -2.05 }, { x: 1.3, y: eat.y }, eat] });
-    wander.push({ x: -1.2, y });
+    wander.push({ x: -1.5, y });
   }
   // One bed spot in the back half of each right strip, away from the path to the gate.
   const rightBeds: Pt[] = [];

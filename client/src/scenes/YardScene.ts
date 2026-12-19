@@ -33,6 +33,9 @@ const FRONT_DEPTH = 2000;
 const HUD_DEPTH = 5000;
 // A press that moves less than this is a tap, more is a drag of the yard.
 const TAP_SLOP = 10;
+// Two-finger zoom range (owner: zoom, but not too much).
+const ZOOM_MIN = 0.8;
+const ZOOM_MAX = 1.6;
 const BOND_MAX = 10;
 const CARD_ANIM = 'happy';
 // Resident idle actions: [action, weight]. 'walk' strolls around, 'play' visits a toy, 'sleep' goes to bed.
@@ -98,6 +101,8 @@ export class YardScene extends Phaser.Scene {
   private renaming = false;
   private askedNoRoom = new Set<number>();
   private leaveWarning = new LeaveWarning();
+  /** Time of the last pinch-zoom move, so lifting the fingers is not a tap. */
+  private lastPinch = -1e9;
 
   constructor() {
     super('yard');
@@ -119,6 +124,7 @@ export class YardScene extends Phaser.Scene {
     this.front = this.add.image(BG_CENTER.x, BG_CENTER.y, 'front_L0R0').setScale(BG_SCALE).setDepth(FRONT_DEPTH);
     this.applyLayout();
 
+    // Every HUD element must use hud() (scroll factor 0): it then stays unzoomed on the HUD camera.
     const hud = <T extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T, d = HUD_DEPTH + 1): T => {
       o.setScrollFactor(0);
       o.setDepth(d);
@@ -176,11 +182,8 @@ export class YardScene extends Phaser.Scene {
     // Browsers start audio only after a gesture.
     this.input.on('pointerdown', () => sfx.unlockAudio());
     document.addEventListener('pointerdown', () => sfx.unlockAudio(), { once: true });
-    // Drag sideways to see the whole yard once it is bigger than the screen.
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!p.isDown || document.querySelector('.name-dialog')) return;
-      this.cameras.main.scrollX -= p.position.x - p.prevPosition.x;
-    });
+    // Drag to see the whole yard once it is bigger than the screen; pinch (or wheel) to zoom.
+    this.setupCameraControls();
 
     if (import.meta.env.DEV) {
       // Test hooks for scripts/screenshots-*.mjs (dev builds only).
@@ -202,6 +205,7 @@ export class YardScene extends Phaser.Scene {
           return g ? onPage(g) : null;
         },
         scrollTo: (x: number) => this.cameras.main.setScroll(x, 0),
+        zoom: (z: number) => this.setZoom(z),
         coin: () => {
           const v = [...this.visitors.values()].find((x) => x.coin);
           return v?.coin ? onPage(v.coin) : null;
@@ -233,6 +237,50 @@ export class YardScene extends Phaser.Scene {
     this.time.addEvent({ delay: TICK_MS, loop: true, callback: () => void this.tick() });
   }
 
+  /**
+   * The HUD gets its own unzoomed camera: objects with scroll factor 0 draw only there, the yard
+   * only on the main camera, which the player drags and pinch-zooms.
+   */
+  private setupCameraControls() {
+    const cam = this.cameras.main;
+    const hudCam = this.cameras.add(0, 0, W, H, false, 'hud');
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, () => {
+      for (const o of this.children.list) {
+        const so = o as Phaser.GameObjects.GameObject & { scrollFactorX?: number };
+        so.cameraFilter = so.scrollFactorX === 0 ? cam.id : hudCam.id;
+      }
+    });
+    this.input.addPointer(1);
+    let pinch: { dist: number; zoom: number } | null = null;
+    const pointers = () => [this.input.pointer1, this.input.pointer2].filter((p) => p.isDown);
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown || document.querySelector('.name-dialog')) return;
+      const down = pointers();
+      if (down.length === 2) {
+        const d = Phaser.Math.Distance.BetweenPoints(down[0].position, down[1].position);
+        if (!pinch) pinch = { dist: Math.max(d, 1), zoom: cam.zoom };
+        this.setZoom((pinch.zoom * d) / pinch.dist);
+        this.lastPinch = this.time.now;
+        return;
+      }
+      if (pinch) return; // one finger lifted mid-pinch: wait for a fresh press
+      cam.scrollX -= (p.position.x - p.prevPosition.x) / cam.zoom;
+      cam.scrollY -= (p.position.y - p.prevPosition.y) / cam.zoom;
+    });
+    this.input.on('pointerup', () => {
+      if (pointers().length === 0) pinch = null;
+    });
+    // A cancelled touch (system gesture, call) can skip pointerup: a fresh single press ends the pinch.
+    this.input.on('pointerdown', () => {
+      if (pointers().length < 2) pinch = null;
+    });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.setZoom(cam.zoom * (dy > 0 ? 0.9 : 1.1)));
+  }
+
+  private setZoom(z: number) {
+    this.cameras.main.setZoom(Phaser.Math.Clamp(z, ZOOM_MIN, ZOOM_MAX));
+  }
+
   private toPage(x: number, y: number) {
     const scale = this.scale.displayScale;
     const bounds = this.game.canvas.getBoundingClientRect();
@@ -262,10 +310,18 @@ export class YardScene extends Phaser.Scene {
 
   /** Background, bowls and camera bounds for the current yard size. */
   private applyLayout() {
-    const prev = this.layout?.variant;
+    const prevLayout = this.layout;
+    const prev = prevLayout?.variant;
     this.layout = yardLayout(this.state?.expansion?.steps ?? { left: 0, right: 0 });
-    // Bed spot indices change with the layout, so residents pick their spots again.
-    if (prev && prev !== this.layout.variant) this.homeOf.clear();
+    // Bed spot indices can shift when the yard grows: every resident keeps the same spot on the ground.
+    if (prevLayout && prev !== this.layout.variant) {
+      for (const [slug, i] of [...this.homeOf]) {
+        const at = prevLayout.bedSpots[i];
+        const j = at ? this.layout.bedSpots.findIndex((b) => b.x === at.x && b.y === at.y) : -1;
+        if (j >= 0) this.homeOf.set(slug, j);
+        else this.homeOf.delete(slug);
+      }
+    }
     this.showVariant(this.layout.variant, prev);
     this.layout.bowls.forEach((b, i) => {
       if (!this.bowls[i]) this.bowls[i] = this.addItem('bowl_empty', b.bowl.x, b.bowl.y);
@@ -343,7 +399,7 @@ export class YardScene extends Phaser.Scene {
   private onTap(o: Phaser.GameObjects.GameObject, fn: () => void) {
     (o as Phaser.GameObjects.Sprite).setInteractive({ useHandCursor: true });
     o.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (p.getDistance() < TAP_SLOP) fn();
+      if (p.getDistance() < TAP_SLOP && this.time.now - this.lastPinch > 300) fn();
     });
   }
 
@@ -889,7 +945,9 @@ export class YardScene extends Phaser.Scene {
     label.setShadow(0, 1, '#a85a36', 2);
     const btn = this.add.container(x, 712, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => this.tweens.add({ targets: btn, scale: 0.93, yoyo: true, duration: 80 }));
-    btn.on('pointerup', onClick);
+    btn.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.getDistance() < TAP_SLOP && this.time.now - this.lastPinch > 300) onClick();
+    });
     return btn;
   }
 

@@ -40,4 +40,9 @@ for (const [name, x] of [['4-yard-left', -400], ['5-yard-right', 400]]) {
   await page.waitForTimeout(400);
   await shot(name);
 }
+for (const [name, z] of [['6-zoom-out', 0.5], ['7-zoom-in', 3]]) {
+  await page.evaluate((v) => { window.__porchlings.scrollTo(0); window.__porchlings.zoom(v); }, z);
+  await page.waitForTimeout(400);
+  await shot(name);
+}
 await browser.close();
