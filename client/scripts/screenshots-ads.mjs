@@ -35,7 +35,7 @@ await page.waitForTimeout(1500);
 await shot('2-gift-doubled');
 
 // 3-4: shop header button for gold.
-await page.mouse.click(320, 712);
+await page.mouse.click(320, 694);
 await page.waitForTimeout(800);
 await shot('3-shop-watch-gold');
 await page.locator('.ad-watch').click();
@@ -44,7 +44,7 @@ await shot('4-shop-gold-granted');
 await page.locator('.shop-close').click();
 
 // 5: blueprint token button.
-await page.mouse.click(195, 712);
+await page.mouse.click(195, 694);
 await page.waitForTimeout(1200);
 await page.locator('.shop-card button', { hasText: 'Choose' }).first().click();
 await page.waitForTimeout(1000);

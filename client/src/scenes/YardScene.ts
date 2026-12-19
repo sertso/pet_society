@@ -29,6 +29,8 @@ const FOODS = ['food_common', 'food_uncommon', 'food_rare', 'food_epic', 'food_l
 const TOYS = ['toy_yarn', 'toy_mouse', 'toy_bell_ball', 'toy_box', 'toy_feather', 'toy_scratch_post'];
 const BEDS = ['bed_common', 'bed_uncommon', 'bed_rare', 'bed_epic', 'bed_legendary'];
 const TICK_MS = 8000;
+const TRAY_BUTTONS_Y = 694;
+const FOOD_CARD = { top: 738, h: 100 };
 // The front fences + gate (assets/yard/front_*.webp) are drawn over everything inside the yard.
 const FRONT_DEPTH = 2000;
 const HUD_DEPTH = 5000;
@@ -126,8 +128,8 @@ export class YardScene extends Phaser.Scene {
       return o;
     };
     hud(this.add.rectangle(W / 2, 34, W - 24, 44, 0xfff8ec, 0.92).setStrokeStyle(2, 0xe0c9a6), HUD_DEPTH);
-    hud(this.add.image(34, 24, 'pickup_coin').setScale(0.7));
-    this.goldText = hud(this.text(58, 34, '…', 22).setOrigin(0, 0.5));
+    hud(this.add.image(34, 17, 'pickup_coin').setScale(0.62)); // the coin sits high in its sprite: level with the number
+    this.goldText = hud(this.text(64, 34, '…', 22).setOrigin(0, 0.5));
     const gear = hud(this.text(W - 34, 34, '⚙', 24));
     gear.setInteractive({ useHandCursor: true }).on('pointerdown', async () => {
       if (!this.state) {
@@ -173,7 +175,7 @@ export class YardScene extends Phaser.Scene {
           : undefined,
       });
     });
-    this.hint = hud(this.text(W / 2, 652, 'Waiting for a visitor…', 16));
+    this.hint = hud(this.text(W / 2, 640, 'Waiting for a visitor…', 16));
     this.tray = this.add.container(0, 0).setDepth(HUD_DEPTH + 1).setScrollFactor(0);
 
     // Browsers start audio only after a gesture.
@@ -918,7 +920,7 @@ export class YardScene extends Phaser.Scene {
     const icon = this.add.image(-30, -2, iconKey).setScale(iconScale);
     const label = this.add.text(10, -1, text, { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
     label.setShadow(0, 1, '#a85a36', 2);
-    const btn = this.add.container(x, 712, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
+    const btn = this.add.container(x, TRAY_BUTTONS_Y, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => this.tweens.add({ targets: btn, scale: 0.93, yoyo: true, duration: 80 }));
     btn.on('pointerup', onClick);
     return btn;
@@ -946,13 +948,17 @@ export class YardScene extends Phaser.Scene {
     this.tray.removeAll(true);
     const target = this.selectedVisitor();
     const waiting = !!target && !target.busy;
-    const panel = this.add.rectangle(W / 2, 760, W - 24, 132, 0xfff8ec, 0.95).setStrokeStyle(2, 0xe0c9a6);
+    // Owner 2026-12-19: Album/Make/Shop float on their own row; the food card below has room to breathe.
+    const panel = this.add.graphics();
+    panel.fillStyle(0xe0c9a6, 0.6).fillRoundedRect(14, FOOD_CARD.top + 3, W - 28, FOOD_CARD.h, 20);
+    panel.fillStyle(0xfff8ec, 0.96).fillRoundedRect(12, FOOD_CARD.top, W - 24, FOOD_CARD.h, 20);
+    panel.lineStyle(2, 0xe0c9a6, 1).strokeRoundedRect(12, FOOD_CARD.top, W - 24, FOOD_CARD.h, 20);
     this.tray.add(panel);
     const owned = FOODS.map((slug) => ({ slug, count: this.state.inventory.find((i) => i.item === slug)?.count ?? 0 }));
     owned.forEach(({ slug, count }, i) => {
       const x = 50 + i * 72;
-      const btn = this.add.image(x, 752, slug).setScale(0.3).setAlpha(count > 0 ? 1 : 0.35);
-      const label = this.text(x, 802, `×${count}`, 15);
+      const btn = this.add.image(x, FOOD_CARD.top + 30, slug).setScale(0.3).setAlpha(count > 0 ? 1 : 0.35);
+      const label = this.text(x, FOOD_CARD.top + 78, `×${count}`, 15);
       if (waiting && count > 0) btn.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.feed(slug));
       this.tray.add([btn, label]);
     });

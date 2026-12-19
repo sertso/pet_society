@@ -40,7 +40,7 @@ await page.waitForTimeout(900);
 await shot('3-petting-plus-bond');
 await page.waitForTimeout(2500);
 
-await page.mouse.click(70, 712);
+await page.mouse.click(70, 694);
 await page.waitForTimeout(1500);
 await shot('4-album');
 await browser.close();

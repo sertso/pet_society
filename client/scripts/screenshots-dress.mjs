@@ -25,7 +25,7 @@ artisan('porchlings:dev-gold 2000');
 await page.reload();
 await page.waitForTimeout(3500);
 
-await page.mouse.click(320, 712);
+await page.mouse.click(320, 694);
 await page.waitForTimeout(400);
 await page.locator('.shop nav button', { hasText: 'Accessories' }).click();
 await page.locator('.shop-card', { hasText: 'Cozy beanie' }).locator('button').click();

@@ -18,7 +18,7 @@ const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
 
 await page.goto(process.env.CLIENT_URL ?? 'http://localhost:5173/');
 await page.waitForTimeout(3500);
-await page.mouse.click(195, 712);
+await page.mouse.click(195, 694);
 await page.waitForTimeout(800);
 await shot('1-blueprints');
 await page.locator('.shop-card', { hasText: 'Cozy beanie' }).locator('button').click();

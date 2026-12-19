@@ -30,7 +30,7 @@ for (let i = 0; i < 6; i++) {
 }
 await page.waitForTimeout(3000);
 // Shop: buy a toy (placed in the yard) and a pack of kibble.
-await page.click('text=Shop', { position: { x: 5, y: 5 } }).catch(() => page.mouse.click(328, 712));
+await page.click('text=Shop', { position: { x: 5, y: 5 } }).catch(() => page.mouse.click(328, 694));
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/a2-shop.png` });
 await page.locator('.shop nav button', { hasText: 'Toys' }).click();
