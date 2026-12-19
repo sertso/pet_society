@@ -10,8 +10,12 @@ import type { AdPlacement, AdResult, Api } from './api';
 const DEMO_UNIT = 'ca-app-pub-3940256099942544/5224354917';
 const UNIT = (import.meta.env.VITE_ADMOB_REWARDED_UNIT as string | undefined) || DEMO_UNIT;
 
+const TEST_BUILD = !import.meta.env.VITE_ADMOB_REWARDED_UNIT;
+
 type AdMobModule = typeof import('@capacitor-community/admob');
 let sdk: Promise<AdMobModule | null> | null = null;
+/** Why the ad SDK is not available, shown to the player instead of failing silently. */
+let sdkError = '';
 
 /** Consent (UMP) first, then the SDK. Null on the web or when consent does not allow ads. */
 function admob(): Promise<AdMobModule | null> {
@@ -21,12 +25,18 @@ function admob(): Promise<AdMobModule | null> {
     const { AdMob, AdmobConsentStatus, MaxAdContentRating } = mod;
     let info = await AdMob.requestConsentInfo();
     if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
-    if (!info.canRequestAds) return null;
+    if (!info.canRequestAds) {
+      sdk = null; // ask again on the next tap
+      sdkError = 'ad consent not given';
+      return null;
+    }
+    sdkError = '';
     // Content rating is about PEGI 3: ads must fit it (Play ads policy), so General only.
     await AdMob.initialize({ maxAdContentRating: MaxAdContentRating.General });
     return mod;
-  })().catch(() => {
+  })().catch((e: unknown) => {
     sdk = null; // try again next time
+    sdkError = (e as { message?: string })?.message || String(e);
     return null;
   });
   return sdk;
@@ -45,6 +55,9 @@ export async function showAdPrivacyOptions(): Promise<void> {
   await AdMob.showPrivacyOptionsForm();
   sdk = null; // the choice may have changed
 }
+
+/** Test builds show the SDK's reason so a phone test can tell us what failed; release builds stay generic. */
+const why = (detail: string) => (TEST_BUILD && detail.trim() ? ` (${detail.trim()})` : '');
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,15 +78,21 @@ export async function watchAd(api: Api, placement: AdPlacement, visitId?: number
 }
 
 async function play(api: Api, placement: AdPlacement, visitId?: number): Promise<AdResult | string> {
+  const native = Capacitor.isNativePlatform();
+  // On the phone a reward always needs a video that was really shown; only the web dev build skips it.
+  const ads = native ? await admob() : null;
+  if (native && !ads) return `The video could not start${why(sdkError)}. Please try again later.`;
   const view = await api.adStart(placement, visitId);
-  const ads = await admob();
   if (ads) {
     try {
-      await ads.AdMob.prepareRewardVideoAd({ adId: UNIT, ssv: { userId: view.user_id, customData: view.id } });
+      // isTesting: test builds ask Google for test videos only, whatever the ad unit.
+      await ads.AdMob.prepareRewardVideoAd({ adId: UNIT, isTesting: TEST_BUILD, ssv: { userId: view.user_id, customData: view.id } });
       await ads.AdMob.showRewardVideoAd();
     } catch (e) {
-      const code = (e as { code?: string }).code;
-      return code === 'REWARDED_AD_CANCELLED' ? 'The video was closed early, so there is no reward this time.' : 'No video is available right now. Please try again later.';
+      const err = e as { code?: string; message?: string };
+      if (err.code === 'REWARDED_AD_CANCELLED') return 'The video was closed early, so there is no reward this time.';
+      console.error('rewarded ad failed', err);
+      return `No video is available right now${why(`${err.code ?? ''} ${err.message ?? ''}`)}. Please try again later.`;
     }
   } else if (!view.fake) {
     return 'Videos play in the phone app.';
