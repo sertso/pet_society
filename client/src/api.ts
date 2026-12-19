@@ -1,6 +1,21 @@
 // Thin client for the Laravel API. The client never sends amounts, only ids/slugs.
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1';
+const DEFAULT_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1';
 const TOKEN_KEY = 'porchlings.token';
+const SERVER_KEY = 'porchlings.server';
+
+/** Test builds can point at any server (e.g. the owner's PC on Wi-Fi); stored on the device. */
+export function serverAddress(): string {
+  return localStorage.getItem(SERVER_KEY) ?? DEFAULT_BASE.replace(/\/api\/v1\/?$/, '');
+}
+
+export function setServerAddress(address: string) {
+  let url = address.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
+  localStorage.setItem(SERVER_KEY, url);
+  localStorage.removeItem(TOKEN_KEY); // accounts belong to one server
+}
+
+const base = () => serverAddress() + '/api/v1';
 
 export type Visit = {
   id: number;
@@ -72,7 +87,7 @@ export class Api {
     if (this.closed && path !== '/account') throw new ApiError(0, 'closed', 'Account deleted.');
     let res: Response;
     try {
-      res = await fetch(BASE + path, {
+      res = await fetch(base() + path, {
         method,
         headers: {
           Accept: 'application/json',

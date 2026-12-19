@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Api, ApiError, GameState, Visit } from '../api';
+import { Api, ApiError, GameState, Visit, serverAddress, setServerAddress } from '../api';
 import { CatActor, loadCat } from '../catSprite';
 import { askName } from '../nameDialog';
 import { openSettings } from '../settingsDialog';
@@ -55,9 +55,14 @@ export class YardScene extends Phaser.Scene {
     this.goldText = this.text(58, 34, '…', 22).setOrigin(0, 0.5).setDepth(5001);
     const gear = this.text(W - 34, 34, '⚙', 24).setDepth(5001).setInteractive({ useHandCursor: true });
     gear.on('pointerdown', () => {
-      if (!this.state) return;
+      if (!this.state) {
+        void this.changeServer();
+        return;
+      }
       openSettings({
         playerId: this.state.player.id,
+        server: serverAddress(),
+        onServer: () => void this.changeServer(),
         onDelete: async () => {
           await this.api.deleteAccount();
           this.time.removeAllEvents();
@@ -97,7 +102,8 @@ export class YardScene extends Phaser.Scene {
       }
       if (this.state.visit && this.state.visit.status !== 'collected') await this.showVisitor(this.state.visit, true);
     } catch (e) {
-      this.hint.setText('Cannot reach the server.\n' + (e as Error).message);
+      this.hint.setText(`Cannot reach the server\n${serverAddress()}\nTap here to change it.`);
+      this.hint.setInteractive({ useHandCursor: true }).once('pointerdown', () => void this.changeServer());
     }
     this.time.addEvent({ delay: TICK_MS, loop: true, callback: () => void this.tick() });
   }
@@ -170,6 +176,14 @@ export class YardScene extends Phaser.Scene {
       label.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
       this.residents.set(slug, { actor, label });
     }
+  }
+
+  /** Test builds: point the app at another server (e.g. http://192.168.1.20:8000) and restart. */
+  private async changeServer() {
+    const address = await askName(serverAddress(), 'Server address', 200);
+    if (!address) return;
+    setServerAddress(address);
+    window.location.reload();
   }
 
   private async rename(slug: string) {

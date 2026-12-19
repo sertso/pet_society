@@ -1,7 +1,7 @@
 // Settings overlay: Player ID and account deletion (Google Play requires in-app deletion).
-export type SettingsActions = { playerId: number; onDelete: () => Promise<void> };
+export type SettingsActions = { playerId: number; server: string; onServer: () => void; onDelete: () => Promise<void> };
 
-export function openSettings({ playerId, onDelete }: SettingsActions): void {
+export function openSettings({ playerId, server, onServer, onDelete }: SettingsActions): void {
   if (document.querySelector('.name-dialog')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog';
@@ -14,12 +14,21 @@ export function openSettings({ playerId, onDelete }: SettingsActions): void {
   del.type = 'button';
   del.className = 'danger';
   del.textContent = 'Delete account and progress';
+  const srv = document.createElement('button');
+  srv.type = 'button';
+  srv.textContent = `Server: ${server}`;
+  srv.style.width = '100%';
+  srv.style.marginBottom = '10px';
+  srv.addEventListener('click', () => {
+    wrap.remove();
+    onServer();
+  });
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close';
   const row = document.createElement('div');
   row.append(close);
-  box.append(title, id, del, row);
+  box.append(title, id, srv, del, row);
   wrap.append(box);
   document.body.append(wrap);
   const done = () => wrap.remove();

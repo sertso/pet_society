@@ -7,6 +7,9 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     backgroundColor: '#f6ead8',
+    // Test builds talk to a plain-http server on the local Wi-Fi. Release builds set
+    // PORCHLINGS_RELEASE=1 and use https only.
+    allowMixedContent: process.env.PORCHLINGS_RELEASE !== '1',
   },
 };
 
