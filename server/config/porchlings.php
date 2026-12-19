@@ -73,6 +73,20 @@ return [
             'food_epic' => ['name' => 'Salmon plate', 'tier' => 4, 'gold' => 140],
             'food_legendary' => ['name' => 'Golden fish', 'tier' => 5, 'gold' => 350],
         ],
+        // Dress-up (owner 2026-12-19). Cosmetic only, gold for now. Head items are 'accessory',
+        // neck items 'clothing' (shop tabs Accessories / Clothes). Sprites: art/blender/porch/accessories.py.
+        'accessory' => [
+            'hat_bow' => ['name' => 'Pink bow', 'gold' => 60],
+            'hat_beanie' => ['name' => 'Cozy beanie', 'gold' => 120],
+            'hat_flowers' => ['name' => 'Flower crown', 'gold' => 200],
+            'hat_crown' => ['name' => 'Little crown', 'gold' => 900],
+        ],
+        'clothing' => [
+            'neck_collar' => ['name' => 'Bell collar', 'gold' => 50],
+            'neck_bowtie' => ['name' => 'Bow tie', 'gold' => 80],
+            'neck_bandana' => ['name' => 'Bandana', 'gold' => 100],
+            'neck_scarf' => ['name' => 'Striped scarf', 'gold' => 150],
+        ],
         'toy' => [
             // odds_bonus multiplies base rarity odds: w_r = base_r * (1 + bonus_r)
             'toy_yarn' => ['name' => 'Yarn ball', 'gold' => 30, 'odds_bonus' => ['uncommon' => 0.10, 'rare' => 0.10]],

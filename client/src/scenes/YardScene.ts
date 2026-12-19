@@ -11,6 +11,9 @@ import { rarityColor, rarityLabel } from '../rarity';
 import { freeTile, spotForTile } from '../toySpots';
 import { openShop } from '../shopDialog';
 import { openAlbum } from '../albumDialog';
+import { openDress } from '../dressDialog';
+import { AccMeta, Slot, accKey, loadAccessorySprites, placeOnFrame, preloadAccessories } from '../accessories';
+import type { CatMeta } from '../catSprite';
 import { Pt, YardLayout, yardLayout } from '../yardLayout';
 import * as sfx from '../sfx';
 
@@ -87,6 +90,8 @@ export class YardScene extends Phaser.Scene {
   /** Morning gift boxes by the residents' beds, keyed by cat. */
   private giftImages = new Map<string, Phaser.GameObjects.Image>();
   private claiming = false;
+  /** Dress-up sprite metadata; null until loaded (or if missing from this build). */
+  private acc: AccMeta | null = null;
   /** Residents already petted this session (the server allows one bonding bump a day). */
   private pettedToday = new Set<string>();
   private toys = new Map<number, { img: Phaser.GameObjects.Image; spot: Pt }>();
@@ -100,6 +105,7 @@ export class YardScene extends Phaser.Scene {
 
   preload() {
     this.load.image('album_icon', 'assets/cats/thumbs/calico.webp');
+    preloadAccessories(this);
     for (const v of VARIANTS) {
       this.load.image(`yard_${v}`, `assets/yard/yard_${v}.webp`);
       this.load.image(`front_${v}`, `assets/yard/front_${v}.webp`);
@@ -190,6 +196,7 @@ export class YardScene extends Phaser.Scene {
           const v = this.visitors.values().next().value;
           return v ? onPage({ x: v.actor.sprite.x, y: v.actor.sprite.y - 20 }) : null;
         },
+        accLoaded: () => !!this.acc,
         gift: () => {
           const g = this.giftImages.values().next().value;
           return g ? onPage(g) : null;
@@ -206,6 +213,10 @@ export class YardScene extends Phaser.Scene {
       this.residents.clear();
     });
 
+    this.acc = await loadAccessorySprites(this).catch((e) => {
+      console.warn('accessories not loaded', e);
+      return null;
+    });
     try {
       await this.api.ensureSession();
       await this.refresh();
@@ -289,6 +300,7 @@ export class YardScene extends Phaser.Scene {
     }
     this.residentSync = this.residentSync.then(() => this.syncResidents()).catch(() => undefined);
     await this.residentSync;
+    this.dressResidents();
   }
 
   private catName(slug: string) {
@@ -373,7 +385,7 @@ export class YardScene extends Phaser.Scene {
     for (const slug of bonded) {
       if (this.giftImages.has(slug)) continue;
       const home = this.homeFor(slug);
-      const at = { x: home.x + 0.55, y: home.y - 0.45 };
+      const at = { x: home.x + 0.95, y: home.y - 0.75 }; // in front of the (big) bed, clear of the cat
       const img = this.addItem('pickup_gift', at.x, at.y).setScale((PX / ITEM_PX_PER_UNIT) * 1.3);
       img.setDepth(this.toScreen(at.x, at.y).y + 5);
       this.tweens.add({ targets: img, y: img.y - 4, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
@@ -531,6 +543,43 @@ export class YardScene extends Phaser.Scene {
     }
   }
 
+  /** Residents wear what the server says they wear. */
+  private dressResidents() {
+    if (!this.acc) return;
+    for (const r of this.residents.values()) {
+      if (r.dead) continue;
+      const c = this.state.cats.find((x) => x.cat === r.slug);
+      r.actor.dress({ head: c?.head ?? null, neck: c?.neck ?? null }, this.acc);
+    }
+  }
+
+  private openDressFor(slug: string) {
+    const catalog = this.state.catalog.items.filter((i) => i.type === 'accessory' || i.type === 'clothing');
+    openDress(
+      () => {
+        const c = this.state.cats.find((x) => x.cat === slug);
+        return {
+          name: this.catName(slug),
+          worn: { head: c?.head ?? null, neck: c?.neck ?? null },
+          owned: Object.fromEntries(this.state.inventory.map((i) => [i.item, i.count])),
+          names: Object.fromEntries(catalog.map((i) => [i.slug, i.name])),
+          types: Object.fromEntries(catalog.map((i) => [i.slug, i.type])),
+        };
+      },
+      async (slot: Slot, item: string | null) => {
+        try {
+          await this.api.updateCat(slug, { [slot]: item });
+          await this.refresh();
+          if (item) sfx.chime();
+          return null;
+        } catch (e) {
+          return (e as Error).message;
+        }
+      },
+      () => this.openShop(),
+    );
+  }
+
   private addResident(slug: string, actor: CatActor) {
     actor.depthOf = this.catDepth;
     actor.onMove = null;
@@ -617,10 +666,29 @@ export class YardScene extends Phaser.Scene {
 
   private frameDrawer(slug: string) {
     const tex = this.textures.get(slug);
+    const meta = (tex.customData as { meta?: { porchlings?: CatMeta } }).meta?.porchlings;
+    const c = this.state.cats.find((x) => x.cat === slug && x.status === 'bonded');
+    const acc = this.acc;
+    const body = acc?.cats[slug] ?? 'standard';
+    const worn = acc && meta ? [c?.neck, c?.head].filter((x): x is string => !!x && !!acc.items[x]?.[body]) : [];
     return (ctx: CanvasRenderingContext2D, i: number, size: number) => {
       const f = tex.get(`${CARD_ANIM}_S_${String(i).padStart(2, '0')}`);
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, size, size);
+      const anchor = meta?.anims[CARD_ANIM]?.dirs?.S?.head_anchor[i];
+      if (!anchor || !acc || !meta) return;
+      const k = size / meta.cell;
+      for (const item of worn) {
+        const key = accKey(item, body, 'S');
+        if (!this.textures.exists(key)) continue;
+        const rest = acc.items[item][body].S;
+        const p = placeOnFrame(anchor, rest, meta.cell, false);
+        ctx.save();
+        ctx.translate(p.x * k, p.y * k);
+        ctx.rotate(p.rotation);
+        ctx.drawImage(this.textures.get(key).getSourceImage() as CanvasImageSource, -rest.x * k, -rest.y * k, meta.cell * k, meta.cell * k);
+        ctx.restore();
+      }
     };
   }
 
@@ -651,6 +719,7 @@ export class YardScene extends Phaser.Scene {
       {
         onPet: () => void this.pet(slug),
         onRename: resident ? () => void this.rename(slug) : undefined,
+        onDress: resident && this.acc ? () => this.openDressFor(slug) : undefined,
         onRelease: resident
           ? async () => {
               try {

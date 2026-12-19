@@ -143,10 +143,14 @@ export function openShop({ state, onBuy, onExpand }: ShopActions): void {
           `${price} 🪙`, full || s.wallet.gold < price, () => void act(() => onBuy(item.slug, 1))));
       }
     } else {
-      const soon = document.createElement('p');
-      soon.className = 'shop-soon';
-      soon.textContent = tab === 'clothes' ? 'Sweaters and scarves for your cats are on the way.' : 'Hats, bows and collars are on the way.';
-      grid.append(soon);
+      // Dress-up: Clothes = neck items, Accessories = head items. Put them on from a cat's card.
+      const type = tab === 'clothes' ? 'clothing' : 'accessory';
+      for (const item of s.catalog.items.filter((i) => i.type === type && i.gold_price !== null)) {
+        const price = item.gold_price ?? 0;
+        const have = owned(item.slug);
+        grid.append(card(`assets/accessories/icon_${item.slug}.webp`, '', item.name, have ? `You have ${have}` : 'Tap a cat → Dress up',
+          `${price} 🪙`, s.wallet.gold < price, () => void act(() => onBuy(item.slug, 1))));
+      }
     }
     grid.className = 'shop-grid';
 

@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { CAT_ORTHO, facing } from './iso';
+import { AccMeta, Anchor, Slot, accKey, placeOnFrame } from './accessories';
 
-type AnimMeta = { fps: number; loop: boolean; frames: number };
-type CatMeta = { cat: string; cell: number; origin: [number, number]; anims: Record<string, AnimMeta> };
+type AnimMeta = { fps: number; loop: boolean; frames: number; dirs?: Record<string, { head_anchor: Anchor[] }> };
+export type CatMeta = { cat: string; cell: number; origin: [number, number]; anims: Record<string, AnimMeta> };
 
 /** Loads a cat atlas on demand and registers its animations: `${cat}:${anim}:${dir}`. */
 export function loadCat(scene: Phaser.Scene, slug: string): Promise<CatMeta> {
@@ -42,10 +43,14 @@ export class CatActor {
   /** Screen pixels the cat is raised above its ground point (lying on a bed's cushion). */
   lift = 0;
 
+  /** Worn head / neck items drawn over the cat, following its head on every frame. */
+  private worn = new Map<Slot, { item: string; body: string; img: Phaser.GameObjects.Image; rest: Record<'S' | 'W', Anchor> }>();
+  private followWorn = () => this.updateWorn();
+
   constructor(
     private scene: Phaser.Scene,
     public slug: string,
-    meta: CatMeta,
+    private meta: CatMeta,
     private toScreen: (x: number, y: number) => { x: number; y: number },
     pxPerUnit: number,
     x: number,
@@ -157,9 +162,58 @@ export class CatActor {
     this.onMove?.();
   }
 
+  /** Dress the cat (null takes an item off). Needs the accessory sprites loaded. */
+  dress(items: Partial<Record<Slot, string | null>>, acc: AccMeta) {
+    const body = acc.cats[this.slug] ?? 'standard';
+    for (const [slot, item] of Object.entries(items) as [Slot, string | null][]) {
+      const cur = this.worn.get(slot);
+      if (cur?.item === item) continue;
+      cur?.img.destroy();
+      this.worn.delete(slot);
+      const rest = item ? acc.items[item]?.[body] : undefined;
+      if (!item || !rest || !this.scene.textures.exists(accKey(item, body, 'S'))) continue;
+      const img = this.scene.add.image(this.sprite.x, this.sprite.y, accKey(item, body, 'S'));
+      this.worn.set(slot, { item, body, img, rest });
+    }
+    if (this.worn.size) this.scene.events.on('postupdate', this.followWorn);
+    else this.scene.events.off('postupdate', this.followWorn);
+    this.updateWorn();
+  }
+
+  private updateWorn() {
+    if (!this.worn.size) return;
+    const name = String(this.sprite.frame?.name ?? '');
+    const m = /^(.+)_([SW])_(\d+)$/.exec(name);
+    const anchor = m ? this.meta.anims[m[1]]?.dirs?.[m[2]]?.head_anchor[Number(m[3])] : undefined;
+    const dir = (m?.[2] ?? 'S') as 'S' | 'W';
+    const k = this.sprite.scaleX;
+    const left = this.sprite.x - this.sprite.originX * this.meta.cell * k;
+    const top = this.sprite.y - this.sprite.originY * this.meta.cell * k;
+    for (const [slot, w] of this.worn) {
+      if (!anchor || !this.sprite.visible) {
+        w.img.setVisible(false);
+        continue;
+      }
+      const p = placeOnFrame(anchor, w.rest[dir], this.meta.cell, this.sprite.flipX);
+      w.img
+        .setTexture(accKey(w.item, w.body, dir))
+        .setVisible(true)
+        .setFlipX(this.sprite.flipX)
+        .setOrigin(p.originX, p.originY)
+        .setRotation(p.rotation)
+        .setScale(k)
+        .setAlpha(this.sprite.alpha)
+        .setPosition(left + p.x * k, top + p.y * k)
+        .setDepth(this.sprite.depth + (slot === 'head' ? 0.02 : 0.01));
+    }
+  }
+
   destroy() {
     this.tween?.stop();
     this.tween = null;
+    this.scene.events.off('postupdate', this.followWorn);
+    for (const w of this.worn.values()) w.img.destroy();
+    this.worn.clear();
     this.sprite.destroy();
   }
 }

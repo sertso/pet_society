@@ -14,6 +14,16 @@ class PlayerCat extends Model
         return ['bonding' => 'float', 'visits_count' => 'integer', 'last_petted_at' => 'datetime'];
     }
 
+    public function head(): BelongsTo
+    {
+        return $this->belongsTo(Item::class, 'head_item_id');
+    }
+
+    public function neck(): BelongsTo
+    {
+        return $this->belongsTo(Item::class, 'neck_item_id');
+    }
+
     public function bed(): BelongsTo
     {
         return $this->belongsTo(Item::class, 'bed_item_id');

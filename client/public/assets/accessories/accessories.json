@@ -1,0 +1,326 @@
+{
+ "cell": 192,
+ "cats": {
+  "ginger_tabby": "standard",
+  "smokey": "chubby",
+  "midnight": "standard",
+  "tuxedo": "chubby",
+  "cream_tabby": "standard",
+  "calico": "standard",
+  "silver_tabby": "standard",
+  "leopard": "standard",
+  "blue_british": "chubby",
+  "siamese": "fluffy",
+  "snowball": "fluffy",
+  "maine_coon": "fluffy",
+  "lavender": "fluffy",
+  "mint": "standard",
+  "moon_cat": "fluffy"
+ },
+ "items": {
+  "hat_beanie": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "hat_bow": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "hat_crown": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "hat_flowers": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "neck_bandana": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "neck_bowtie": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "neck_collar": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  },
+  "neck_scarf": {
+   "chubby": {
+    "S": {
+     "x": 74.0,
+     "y": 71.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.0,
+     "y": 49.6,
+     "angle": 0.0
+    }
+   },
+   "fluffy": {
+    "S": {
+     "x": 74.5,
+     "y": 68.7,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 74.5,
+     "y": 47.1,
+     "angle": 0.0
+    }
+   },
+   "standard": {
+    "S": {
+     "x": 75.0,
+     "y": 67.0,
+     "angle": 0.0
+    },
+    "W": {
+     "x": 75.0,
+     "y": 46.0,
+     "angle": 0.0
+    }
+   }
+  }
+ }
+}

@@ -54,6 +54,12 @@ class Decay
                     if ($pc->bed) {
                         $this->inventory->add($user, $pc->bed);
                     }
+                    foreach (['head_item_id', 'neck_item_id'] as $worn) { // clothes come back too
+                        if ($pc->{$worn} !== null) {
+                            $this->inventory->add($user, Item::findOrFail($pc->{$worn}));
+                            $fill[$worn] = null;
+                        }
+                    }
                     $result['left'][] = $pc->cat->slug;
                 }
                 $pc->forceFill($fill)->save();

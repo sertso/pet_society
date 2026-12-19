@@ -17,6 +17,8 @@ export type CatCardActions = {
   onPet: () => void;
   onRename?: () => void;
   onRelease?: () => Promise<string | null>;
+  /** Residents only: opens the dress-up dialog. */
+  onDress?: () => void;
 };
 
 export function openCatCard(info: CatCardInfo, actions: CatCardActions): void {
@@ -75,7 +77,12 @@ export function openCatCard(info: CatCardInfo, actions: CatCardActions): void {
       done();
       actions.onPet();
     }),
-    button('👗 Dress up (soon)', '', () => undefined, true),
+    actions.onDress
+      ? button('👗 Dress up', '', () => {
+          done();
+          actions.onDress?.();
+        })
+      : button('👗 Dress up', '', () => undefined, true),
   );
   if (info.resident && actions.onRelease) {
     let armed = false;

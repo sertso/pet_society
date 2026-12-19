@@ -46,7 +46,7 @@ export type GameState = {
   wallet: { gold: number; paid: number };
   inventory: { item: string; count: number }[];
   yard: { id: number; item: string; x: number; y: number }[];
-  cats: { cat: string; bonding: number; status: 'visitor' | 'bonded' | 'left'; name: string | null; bed: string | null }[];
+  cats: { cat: string; bonding: number; status: 'visitor' | 'bonded' | 'left'; name: string | null; bed: string | null; head?: string | null; neck?: string | null }[];
   sitter_tokens: number;
   /** Resident cats with a morning gift waiting. */
   gifts_waiting?: number;
@@ -111,7 +111,7 @@ export class Api {
     this.token = null;
     localStorage.removeItem(TOKEN_KEY);
   }
-  updateCat(cat: string, changes: { name?: string; bed?: string | null }) {
+  updateCat(cat: string, changes: { name?: string; bed?: string | null; head?: string | null; neck?: string | null }) {
     return this.request<{ cat: string; name: string | null; bed: string | null; bonding: number }>('PATCH', `/cats/${encodeURIComponent(cat)}`, changes);
   }
   place(item: string, x: number, y: number) { return this.request<{ slot_id: number }>('POST', '/yard/place', { item, x, y }); }

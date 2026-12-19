@@ -76,3 +76,28 @@ it('lists every cat in the album, unseen ones without a name', function () {
         ->and($cats->firstWhere('seen', false)['name'])->toBeNull()
         ->and($cats->firstWhere('seen', false)['favorite'])->not->toBeNull(); // hint
 });
+
+it('dresses a resident with owned items and gives them back when it leaves', function () {
+    $cat = Cat::where('rarity', 'common')->first();
+    ($this->bond)($cat->slug);
+    app(\App\Services\Ledger::class)->credit($this->user, 'gold', 500, 'test');
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'hat_beanie'])->assertOk();
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'neck_collar'])->assertOk();
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'neck_scarf'])->assertOk();
+
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'hat_beanie', 'neck' => 'neck_collar'])->assertOk()
+        ->assertJsonPath('head', 'hat_beanie')->assertJsonPath('neck', 'neck_collar');
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'neck_scarf'])->assertStatus(422)->assertJsonPath('error', 'wrong_slot');
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'hat_crown'])->assertStatus(422); // not owned
+    // Swapping returns the old item; the state shows what each cat wears.
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['neck' => 'neck_scarf'])->assertOk();
+    ($this->api)()->getJson('/api/v1/state')->assertJsonFragment(['cat' => $cat->slug, 'head' => 'hat_beanie', 'neck' => 'neck_scarf'])
+        ->assertJsonFragment(['item' => 'neck_collar', 'count' => 1]);
+
+    ($this->api)()->postJson("/api/v1/cats/{$cat->slug}/release")->assertOk();
+    $state = ($this->api)()->getJson('/api/v1/state')->assertOk();
+    $inv = collect($state->json('inventory'))->pluck('count', 'item');
+    expect($inv['hat_beanie'])->toBe(1)->and($inv['neck_scarf'])->toBe(1)->and($inv['neck_collar'])->toBe(1);
+    // Visitors can't be dressed.
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'hat_beanie'])->assertStatus(422);
+});

@@ -62,6 +62,12 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 - **No free bed at 10 bonding** (owner 2026-12-19): the player is told, and may buy a bed or let a resident go (the resident's bed goes back to inventory; it leaves with bonding 4). If neither happens before the coin is collected, the waiting cat loses `bonding.no_room_penalty` (1) and goes home. It keeps visiting.
 - Letting a cat go: from the cat card, "Let go" (tap twice). `POST /cats/{cat}/release {for?}`.
 
+## Dress-up (built 2026-12-19)
+- Each resident wears one head item (shop tab Accessories, type `accessory`) and one neck item (tab Clothes, type `clothing`). Cosmetic only; gold prices in `catalog.accessory` / `catalog.clothing`.
+- Owned items live in the inventory; wearing takes one out, swapping or taking off puts it back; a cat that leaves (let go or decay) gives its items back. `PATCH /cats/{cat} {head, neck}`.
+- Art: `art/blender/porch/accessories.py` (built in head-bone space), `render_accessory.py` (cat body as holdout so hidden parts are cut), `pack_accessories.py` (192 px sprites + anchors + shop icons). The client moves each sprite from its rest head anchor to every frame's head anchor, so one sprite per body type and direction fits all 19 animations.
+- Sleeping: residents hop into their bed and lie down with z's; beds have a front layer (`render_bed_fronts.py`).
+
 ## Yard
 - Starts with one food spot.
 - Expansion (gold **or** paid currency) adds space when all bed spots are taken. It has no effect on rarity odds.

@@ -33,8 +33,9 @@ class GameStateController extends Controller
                 ->map(fn ($r) => ['item' => $r->item->slug, 'count' => $r->count])->values(),
             'yard' => $user->yardSlots()->with('item:id,slug')->get()
                 ->map(fn ($s) => ['id' => $s->id, 'item' => $s->item->slug, 'x' => $s->x, 'y' => $s->y])->values(),
-            'cats' => $user->playerCats()->with(['cat:id,slug', 'bed:id,slug'])->get()
-                ->map(fn ($pc) => ['cat' => $pc->cat->slug, 'bonding' => $pc->bonding, 'status' => $pc->status, 'name' => $pc->name, 'bed' => $pc->bed?->slug])->values(),
+            'cats' => $user->playerCats()->with(['cat:id,slug', 'bed:id,slug', 'head:id,slug', 'neck:id,slug'])->get()
+                ->map(fn ($pc) => ['cat' => $pc->cat->slug, 'bonding' => $pc->bonding, 'status' => $pc->status, 'name' => $pc->name,
+                    'bed' => $pc->bed?->slug, 'head' => $pc->head?->slug, 'neck' => $pc->neck?->slug])->values(),
             'sitter_tokens' => (int) $user->sitter_tokens,
             // Resident cats with a morning gift waiting (claim with POST /gifts/claim).
             'gifts_waiting' => $gift->waiting($user),
