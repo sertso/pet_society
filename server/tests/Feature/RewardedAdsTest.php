@@ -177,3 +177,37 @@ it('never grants fake views in production', function () {
     ($this->api)()->postJson('/api/v1/ads/'.$start->json('id').'/complete')->assertNotFound();
     app()->detectEnvironment(fn () => 'testing');
 });
+
+it('offers x2 on a rare cat\'s coin right after collecting, not on a common\'s', function () {
+    $fed = fn (string $rarity, int $gold) => \App\Models\Visit::create([
+        'user_id' => $this->user->id, 'cat_id' => Cat::where('rarity', $rarity)->value('id'),
+        'status' => 'fed', 'gold_left' => $gold, 'arrived_at' => now(),
+    ]);
+    $common = $fed('common', 3);
+    ($this->api)()->postJson('/api/v1/yard/collect', ['visit_id' => $common->id])->assertOk()->assertJsonPath('double', null);
+    ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $common->id])
+        ->assertStatus(422)->assertJsonPath('error', 'not_doubleable');
+
+    $rare = $fed('rare', 12);
+    ($this->api)()->postJson('/api/v1/yard/collect', ['visit_id' => $rare->id])->assertOk()
+        ->assertJsonPath('double.visit_id', $rare->id)->assertJsonPath('double.gold', 12)->assertJsonPath('double.left', 5);
+    $start = ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $rare->id])->assertOk();
+    $this->get(($this->callback)(['custom_data' => $start->json('id'), 'user_id' => $start->json('user_id'), 'transaction_id' => 'coin1']))->assertOk();
+    ($this->api)()->getJson('/api/v1/ads/'.$start->json('id'))->assertJsonPath('reward.gold', 12)
+        ->assertJsonPath('gold', 50 + 3 + 12 + 12)->assertJsonPath('ads.visit_double.left', 4);
+    // Once per coin.
+    ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $rare->id])->assertStatus(422);
+
+    // Too late: the offer lasts a few minutes after the collect.
+    $epic = $fed('epic', 20);
+    ($this->api)()->postJson('/api/v1/yard/collect', ['visit_id' => $epic->id])->assertOk()->assertJsonPath('double.gold', 20);
+    Carbon::setTestNow(now()->addMinutes(6));
+    ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $epic->id])->assertStatus(422);
+});
+
+it('never doubles someone else\'s coin', function () {
+    $other = User::factory()->create();
+    $visit = \App\Models\Visit::create(['user_id' => $other->id, 'cat_id' => Cat::where('rarity', 'rare')->value('id'),
+        'status' => 'collected', 'gold_left' => 12, 'arrived_at' => now(), 'ended_at' => now()]);
+    ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $visit->id])->assertStatus(422);
+});

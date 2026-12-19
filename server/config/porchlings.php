@@ -192,6 +192,9 @@ return [
             'gold' => ['daily' => 5, 'gold' => 30],   // "watch an ad, get 30 gold"
             'gift_double' => ['daily' => 1],          // gold of today's morning gift once more
             'token' => ['daily' => 3],                // +1 blueprint token, on top of the mini-game cap
+            // Owner idea 2026-12-19: double a cat's coin right after collecting it. Offered only for these
+            // rarities (a Common's 2-3 gold is not worth a video) and only for a short while after collect.
+            'visit_double' => ['daily' => 5, 'rarities' => ['rare', 'epic', 'legendary'], 'minutes' => 5],
         ],
     ],
 

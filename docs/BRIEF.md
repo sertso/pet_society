@@ -22,7 +22,7 @@ Full game design: [GAME_DESIGN.md](GAME_DESIGN.md). Owner-facing Georgian concep
 ## 3. Business model (FIXED)
 - Free to play. One currency: **gold**, earned in play and from rewarded videos. **No paid currency, no in-app purchases, no subscription** (owner 2026-12-19: Google Play merchant accounts are not available in Georgia).
 - **Income = ads only.** Rewarded, opt-in ("watch a video, get X"), daily caps. No interstitials, no banners, never forced.
-- Rewarded placements (balance in `config/porchlings.php` `ads`): gold (30 gold, 5/day), double the morning gift's gold (1/day), +1 blueprint token (3/day).
+- Rewarded placements (balance in `config/porchlings.php` `ads`): gold (30 gold, 5/day), double the morning gift's gold (1/day), double a rare cat's coin (5/day), +1 blueprint token (3/day).
 - Reward granted only by the server after AdMob server-side verification (SSV). Ads stay behind the `ADS_ENABLED` flag, **off** until the owner approves launch.
 - If purchases become possible later, the old rules apply: real money never buys random outcomes, food and toys stay gold-only.
 

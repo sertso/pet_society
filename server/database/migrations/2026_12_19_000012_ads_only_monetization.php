@@ -13,6 +13,7 @@ return new class extends Migration
             $table->ulid('id')->primary(); // sent to AdMob as SSV custom_data
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('placement', 20);
+            $table->foreignId('visit_id')->nullable()->constrained()->nullOnDelete(); // visit_double: the coin doubled
             $table->string('status', 12)->default('pending'); // pending, granted, refused
             $table->string('transaction_id', 128)->nullable()->unique(); // AdMob's, so a callback counts once
             $table->json('reward')->nullable();

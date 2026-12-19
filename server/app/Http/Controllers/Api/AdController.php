@@ -18,8 +18,11 @@ class AdController extends Controller
     /** Player tapped "watch". The client passes `id` (custom data) and `user_id` to AdMob's SSV options. */
     public function start(Request $request, AdRewards $ads): JsonResponse
     {
-        $data = $request->validate(['placement' => ['required', 'string', Rule::in(AdRewards::PLACEMENTS)]]);
-        $ad = $ads->start($request->user(), $data['placement']);
+        $data = $request->validate([
+            'placement' => ['required', 'string', Rule::in(AdRewards::PLACEMENTS)],
+            'visit_id' => ['required_if:placement,visit_double', 'integer'],
+        ]);
+        $ad = $ads->start($request->user(), $data['placement'], isset($data['visit_id']) ? (int) $data['visit_id'] : null);
 
         return response()->json(['id' => $ad->id, 'user_id' => (string) $request->user()->id, 'fake' => $ads->fake()]);
     }

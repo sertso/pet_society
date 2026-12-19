@@ -458,10 +458,10 @@ export class YardScene extends Phaser.Scene {
   }
 
   /** Plays one opt-in rewarded video; returns a line for the player. */
-  private async watchAd(placement: 'gold' | 'gift_double' | 'token'): Promise<string> {
+  private async watchAd(placement: 'gold' | 'gift_double' | 'token' | 'visit_double', visitId?: number): Promise<string> {
     sfx.tap();
     try {
-      const res = await watchAd(this.api, placement);
+      const res = await watchAd(this.api, placement, visitId);
       if (typeof res === 'string') return res;
       if (res.status === 'granted') sfx.coin();
       return rewardText(res);
@@ -1132,6 +1132,7 @@ export class YardScene extends Phaser.Scene {
       const plus = this.text(coin.x, coin.y - 20, `+${res.collected}`, 20).setDepth(6000);
       this.tweens.add({ targets: plus, y: plus.y - 40, alpha: 0, duration: 900, onComplete: () => plus.destroy() });
       coin.destroy();
+      if (res.double) this.offerCoinDouble(coin.x, coin.y, res.double.visit_id, res.double.gold);
       await this.refresh(); // the server settles a cat waiting for a bed on collect
       await this.leave(v);
     } catch (e) {
@@ -1139,6 +1140,31 @@ export class YardScene extends Phaser.Scene {
     } finally {
       v.collecting = false;
     }
+  }
+
+  /**
+   * Owner idea 2026-12-19: after a rare cat's coin, a small "▶ x2" chip floats there for a few seconds.
+   * No dialog and nothing to dismiss: ignoring it is the default (opt-in rewarded videos only).
+   */
+  private offerCoinDouble(x: number, y: number, visitId: number, gold: number) {
+    const bg = this.add.graphics();
+    bg.fillStyle(0x4f8f5c, 1).fillRoundedRect(-40, -13, 80, 30, 15);
+    bg.fillStyle(0x6fae7a, 1).fillRoundedRect(-40, -16, 80, 30, 15);
+    const label = this.text(0, -1, `▶ +${gold} 🪙`, 15).setColor('#ffffff').setFontStyle('bold');
+    const chip = this.add.container(x, y - 52, [bg, label]).setDepth(6100).setSize(84, 34).setInteractive({ useHandCursor: true });
+    chip.setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: chip, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });
+    const remove = () => {
+      if (!chip.active) return;
+      this.tweens.add({ targets: chip, alpha: 0, duration: 250, onComplete: () => chip.destroy() });
+    };
+    const timer = this.time.delayedCall(5000, remove);
+    chip.once('pointerup', async () => {
+      timer.remove();
+      chip.destroy();
+      const msg = await this.watchAd('visit_double', visitId);
+      this.hint.setText(msg);
+    });
   }
 
   /** A visitor goes home, or moves into its bed when it has just bonded. */

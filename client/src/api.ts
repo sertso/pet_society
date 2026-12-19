@@ -99,7 +99,7 @@ export class Api {
   tick() { return this.request<{ visits: Visit[] }>('POST', '/yard/tick'); }
   expand(side: 'left' | 'right') { return this.request<{ gold: number }>('POST', '/yard/expand', { side }); }
   feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
-  collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
+  collect(visitId: number) { return this.request<{ gold: number; collected: number; double: CoinDouble | null }>('POST', '/yard/collect', { visit_id: visitId }); }
   async deleteAccount(): Promise<void> {
     this.closed = true;
     try {
@@ -137,7 +137,9 @@ export class Api {
     return this.request<MinigameResult>('POST', '/minigames/result', { session, positions });
   }
   album() { return this.request<{ cats: AlbumCat[]; seen: number; total: number }>('GET', '/album'); }
-  adStart(placement: AdPlacement) { return this.request<{ id: string; user_id: string; fake: boolean }>('POST', '/ads/start', { placement }); }
+  adStart(placement: AdPlacement, visitId?: number) {
+    return this.request<{ id: string; user_id: string; fake: boolean }>('POST', '/ads/start', visitId ? { placement, visit_id: visitId } : { placement });
+  }
   adStatus(id: string) { return this.request<AdResult>('GET', `/ads/${encodeURIComponent(id)}`); }
   /** Test servers only (ADS_FAKE). */
   adComplete(id: string) { return this.request<AdResult>('POST', `/ads/${encodeURIComponent(id)}/complete`, {}); }
@@ -186,13 +188,16 @@ export interface MinigameResult {
   blueprints: Blueprints;
 }
 
-export type AdPlacement = 'gold' | 'gift_double' | 'token';
+export type AdPlacement = 'gold' | 'gift_double' | 'token' | 'visit_double';
 export interface AdOffers {
   fake: boolean;
   gold: { left: number; daily: number; gold: number };
   gift_double: { left: number; daily: number; gold: number };
   token: { left: number; daily: number };
+  visit_double: { left: number; daily: number };
 }
+/** Optional "x2" video for a coin just collected (rare cats only). */
+export interface CoinDouble { visit_id: number; gold: number; left: number }
 export interface AdResult {
   status: 'pending' | 'granted' | 'refused';
   placement: AdPlacement;

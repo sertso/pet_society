@@ -52,18 +52,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 let playing = false;
 
-export async function watchAd(api: Api, placement: AdPlacement): Promise<AdResult | string> {
+export async function watchAd(api: Api, placement: AdPlacement, visitId?: number): Promise<AdResult | string> {
   if (playing) return 'A video is already playing.';
   playing = true;
   try {
-    return await play(api, placement);
+    return await play(api, placement, visitId);
   } finally {
     playing = false;
   }
 }
 
-async function play(api: Api, placement: AdPlacement): Promise<AdResult | string> {
-  const view = await api.adStart(placement);
+async function play(api: Api, placement: AdPlacement, visitId?: number): Promise<AdResult | string> {
+  const view = await api.adStart(placement, visitId);
   const ads = await admob();
   if (ads) {
     try {

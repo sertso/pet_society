@@ -100,6 +100,7 @@ There is no paid currency, purchase or subscription (owner 2026-12-19: no Play m
 - Opt-in only, never shown unasked. Placements and daily caps (UTC) in `config/porchlings.php` `ads.placements`:
   - **Gold**: green "▶ +30" button in the Shop header; 5/day.
   - **Double gift**: after opening the morning gifts, a "Double the gifts?" question (No thanks / ▶); the gift's gold once more; 1/day (once per gift).
+  - **Coin x2** (owner idea): after collecting a Rare/Epic/Legendary cat's coin, a small green "▶ +N" chip floats there for 5 s (no dialog; ignoring it is the default). The coin's gold once more; once per coin, within 5 min of collecting; 5/day. `POST /yard/collect` returns `double` when it is on offer; `POST /ads/start {placement: visit_double, visit_id}`.
   - **Token**: "▶ +1 token" in Make things when a blueprint is chosen; 3/day on top of the 10 mini-game wins; a token that completes a set makes the item.
 - Flow: `POST /ads/start {placement}` -> view id; the client passes it to AdMob as SSV `custom_data` (and the player id as `user_id`); AdMob calls `GET /ads/callback` signed with Google's keys; the server checks the signature, the player, the cap and that the view is < 30 min old, then grants through the ledger (reason `ad`) or crafting. `GET /ads/{id}` is polled by the client. Each AdMob `transaction_id` counts once.
 - Test servers: `ADS_FAKE=true` adds `POST /ads/{id}/complete` (grants without SSV, since Google's demo ads never call back). Never on the live server.
