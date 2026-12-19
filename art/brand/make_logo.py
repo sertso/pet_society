@@ -140,3 +140,29 @@ def board():
 
 board()
 print('ok')
+
+
+# --- E/F/G: head-only icons (owner 2026-12-19: no body on the icon, cuter face)
+def face_icon(face_png, bg_top, bg_bot, name, S=1024):
+    face = Image.open(face_png).convert('RGBA'); face = face.crop(face.getbbox())
+    face = scale_to(face, w=int(S * 0.80)) if face.width > face.height else scale_to(face, h=int(S * 0.80))
+    im = vgrad(S, S, bg_top, bg_bot)
+    sh = soft_shadow(int(face.width * 0.7), int(S * 0.06), 22, 70)
+    im.alpha_composite(sh, ((S - sh.width) // 2, (S + face.height) // 2 - sh.height // 2 + int(S * 0.03)))
+    im.alpha_composite(face, ((S - face.width) // 2, (S - face.height) // 2 + int(S * 0.01)))
+    im.save(os.path.join(out, f'{name}.png'))
+    r = im.copy(); r.putalpha(rounded_mask(S, int(S * 0.22))); r.save(os.path.join(out, f'{name}-rounded.png'))
+    return r
+
+
+if len(sys.argv) > 5:
+    f_straight, f_tilt = sys.argv[4:6]
+    icons = [face_icon(f_straight, (196, 226, 246), (150, 196, 234), 'E-face-sky'),
+             face_icon(f_tilt, (196, 226, 246), (150, 196, 234), 'F-face-tilt-sky'),
+             face_icon(f_tilt, (255, 236, 200), (250, 196, 140), 'G-face-tilt-sunset')]
+    B = Image.new('RGBA', (2100, 1000), (250, 244, 232, 255)); d = ImageDraw.Draw(B); lab = font(44, 'SemiBold')
+    for i, (ic, l) in enumerate(zip(icons, ('E - straight, sky', 'F - head tilt, sky', 'G - head tilt, sunset'))):
+        B.alpha_composite(scale_to(ic, w=560), (80 + i * 680, 60)); d.text((80 + i * 680, 640), l, font=lab, fill=BROWN)
+        for j, s in enumerate((144, 96, 48)):
+            B.alpha_composite(scale_to(ic, w=s), (80 + i * 680 + sum((144, 96, 48)[:j]) + j * 30, 730 + (144 - s)))
+    B.convert('RGB').save(os.path.join(out, 'icon-face-options.png'))
