@@ -1,5 +1,8 @@
 <?php
 
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
+
 it('serves the privacy policy publicly', function () {
     config(['porchlings.legal.contact_email' => 'help@example.com']);
 
@@ -37,11 +40,11 @@ it('sets no cookies on the public pages', function () {
 });
 
 it('keeps the public pages out of the web middleware group', function () {
-    $middleware = app('router')->getRoutes()->getByName('privacy')->gatherMiddleware();
+    $router = app('router');
 
-    expect($middleware)->not->toContain('web')
-        ->and(app('router')->gatherRouteMiddleware(app('router')->getRoutes()->getByName('privacy')))
-        ->not->toContain(\Illuminate\Session\Middleware\StartSession::class);
+    expect($router->gatherRouteMiddleware($router->getRoutes()->getByName('privacy')))
+        ->not->toContain(StartSession::class)
+        ->not->toContain(EncryptCookies::class);
 });
 
 it('always has a contact email in the default config', function () {
