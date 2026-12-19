@@ -144,3 +144,39 @@ it('filters names without blocking normal cat names', function () {
         expect($f->clean($bad))->toBeNull();
     }
 });
+
+it('blocks lookalike, accented and stretched spellings', function () {
+    $f = new NameFilter;
+    foreach (['fuсk' /* Cyrillic с */, 'ｆｕｃｋ', 'fuuuck', 'fück', 'shiiit', 'sexy', 'boobs'] as $bad) {
+        expect($f->clean($bad))->toBeNull();
+    }
+    foreach (['Bob', 'Zoë', 'Mittens', 'Bella'] as $ok) {
+        expect($f->clean($ok))->not->toBeNull();
+    }
+});
+
+it('charges missed days before a feed moves the clock', function () {
+    Date::setTestNow('2026-12-01 10:00:00');
+    $this->user->forceFill(['last_fed_at' => now()])->save();
+    $pc = ($this->bond)('moon_cat', 10.0);
+    fakeRandom(floats: [0.0, 0.0], ints: [2]);
+    Date::setTestNow('2026-12-04 10:00:00'); // 3 missed days, no /state call before feeding
+    $visit = ($this->api)()->postJson('/api/v1/yard/tick')->assertOk()->json('visit');
+    ($this->api)()->postJson('/api/v1/yard/feed', ['visit_id' => $visit['id'], 'food' => 'food_common'])->assertOk();
+    expect($pc->fresh()->bonding)->toBe(8.5);
+    Date::setTestNow();
+});
+
+it('counts feeding days on a rolling 24 hours and keeps tokens with no bonded cats', function () {
+    $decay = app(Decay::class);
+    $decay->recordFeeding($this->user, Date::parse('2026-12-01 23:00:00'));
+    $decay->recordFeeding($this->user, Date::parse('2026-12-02 01:00:00')); // new calendar day, same 24 h
+    expect($this->user->fresh()->feeding_days)->toBe(1);
+
+    Date::setTestNow('2026-12-01 10:00:00');
+    $this->user->forceFill(['last_fed_at' => now(), 'sitter_tokens' => 2])->save();
+    Date::setTestNow('2026-12-03 10:00:00');
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('decay.sitter_used', 0);
+    expect($this->user->fresh()->sitter_tokens)->toBe(2);
+    Date::setTestNow();
+});

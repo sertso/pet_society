@@ -11,16 +11,17 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             // Decay is applied lazily; whole missed periods before this moment are already counted.
             $table->timestamp('decay_applied_until')->nullable();
-            // Cat-sitter tokens are earned per distinct feeding day.
+            // Cat-sitter tokens are earned per feeding day; a new day counts 24 h after the last counted one
+            // (rolling, so it does not depend on the player's time zone).
             $table->unsignedInteger('feeding_days')->default(0);
-            $table->date('last_feeding_day')->nullable();
+            $table->timestamp('feeding_day_counted_at')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['decay_applied_until', 'feeding_days', 'last_feeding_day']);
+            $table->dropColumn(['decay_applied_until', 'feeding_days', 'feeding_day_counted_at']);
         });
     }
 };

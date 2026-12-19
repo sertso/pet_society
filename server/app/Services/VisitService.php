@@ -98,6 +98,8 @@ class VisitService
     public function feed(User $user, Visit $visit, Item $food): Visit
     {
         return DB::transaction(function () use ($user, $visit, $food) {
+            // Charge missed days before feeding moves last_fed_at forward.
+            $this->decay->apply($user);
             $visit = Visit::whereKey($visit->id)->lockForUpdate()->first();
             $patience = (int) config('porchlings.visits.patience_seconds');
             if ($visit->user_id !== $user->id || $visit->status !== 'arrived'

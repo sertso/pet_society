@@ -38,7 +38,7 @@ class Decay
 
             $cats = $user->playerCats()->where('status', 'bonded')->with(['cat', 'bed'])->lockForUpdate()->get();
             $tokens = (int) $user->sitter_tokens;
-            $used = min($tokens, $periods);
+            $used = $cats->isEmpty() ? 0 : min($tokens, $periods); // no cats: keep the tokens
             $charged = $periods - $used;
             $threshold = (float) config('porchlings.bonding.leaves_below');
 
@@ -91,19 +91,25 @@ class Decay
             ->first();
     }
 
-    /** Called when the player feeds a cat: counts feeding days and grants sitter tokens. */
+    /**
+     * Called when the player feeds a cat: counts feeding days and grants sitter tokens.
+     * A new feeding day starts one decay period after the last counted one.
+     */
     public function recordFeeding(User $user, ?Carbon $now = null): void
     {
         $now ??= now();
-        $today = $now->toDateString();
-        if ($user->last_feeding_day?->toDateString() === $today) {
-            return;
-        }
-        $days = (int) $user->feeding_days + 1;
-        $fill = ['feeding_days' => $days, 'last_feeding_day' => $today];
-        if ($days % (int) config('porchlings.sitter.every_feeding_days') === 0) {
-            $fill['sitter_tokens'] = min((int) config('porchlings.sitter.max_tokens'), (int) $user->sitter_tokens + 1);
-        }
-        $user->forceFill($fill)->save();
+        DB::transaction(function () use ($user, $now) {
+            $user = User::whereKey($user->id)->lockForUpdate()->first();
+            $hours = (int) config('porchlings.decay.period_hours');
+            if ($user->feeding_day_counted_at && $user->feeding_day_counted_at->copy()->addHours($hours)->gt($now)) {
+                return;
+            }
+            $days = (int) $user->feeding_days + 1;
+            $fill = ['feeding_days' => $days, 'feeding_day_counted_at' => $now];
+            if ($days % (int) config('porchlings.sitter.every_feeding_days') === 0) {
+                $fill['sitter_tokens'] = min((int) config('porchlings.sitter.max_tokens'), (int) $user->sitter_tokens + 1);
+            }
+            $user->forceFill($fill)->save();
+        });
     }
 }

@@ -43,6 +43,9 @@ class CatCare
     {
         return DB::transaction(function () use ($user, $catSlug, $bedSlug) {
             $pc = PlayerCat::whereKey($this->bonded($user, $catSlug)->id)->lockForUpdate()->first();
+            if ($pc->status !== 'bonded') { // left between the read and the lock
+                throw new GameRuleException('cat_not_bonded', 'Only cats that live in your yard can be given a bed.');
+            }
             $bed = null;
             if ($bedSlug !== null) {
                 $bed = Item::where('slug', $bedSlug)->where('type', 'bed')->first();
