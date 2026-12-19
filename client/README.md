@@ -12,3 +12,19 @@ node scripts/screenshots.mjs out ginger_tabby   # phone-size Playwright run of t
 - `src/catSprite.ts`: loads a cat atlas on demand, registers the shared animations, walks cats on world paths. E/N directions are S/W mirrored.
 - `src/scenes/YardScene.ts`: the MVP loop: visitor walks in through the gate, waits, player picks food, cat eats, drops a coin, player taps it, cat leaves.
 - Assets in `public/assets` come from `art/blender` (yard background, item sprites, cat atlases).
+
+## Android (Capacitor)
+
+Needs Node 24+, JDK 21 and Android Studio (Android SDK).
+
+```
+npm run android:sync          # build the web app and copy it into android/
+npx cap open android          # open in Android Studio, then Run on a phone/emulator
+```
+
+- Package id is `com.porchlings.app` (fixed; never change it once the app is on Play).
+- The API URL is baked in at build time from `VITE_API_URL`. From the Android emulator the
+  PC's Laragon server is `http://10.0.2.2:8000/api/v1`; on a real phone use the PC's LAN IP.
+  Plain `http://` needs a cleartext exception, so for phones prefer an `https://` test server.
+- CI (`.github/workflows/client.yml`) builds a debug APK on every push and keeps it 14 days
+  as the `porchlings-debug-apk` artifact. Release signing and Play upload come later.
