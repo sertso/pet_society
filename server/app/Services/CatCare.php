@@ -86,6 +86,9 @@ class CatCare
         return DB::transaction(function () use ($user, $catSlug) {
             User::whereKey($user->id)->lockForUpdate()->first(); // lock order: user, then player_cats
             $pc = PlayerCat::whereKey($this->bonded($user, $catSlug)->id)->lockForUpdate()->first();
+            if ($pc->status !== 'bonded') { // let go meanwhile
+                throw new GameRuleException('cat_not_bonded', 'Only cats that live in your yard can be petted for bonding.');
+            }
             $cfg = config('porchlings.petting');
             $gained = 0.0;
             if (! $pc->last_petted_at || $pc->last_petted_at->diffInHours(now()) >= (int) $cfg['cooldown_hours']) {

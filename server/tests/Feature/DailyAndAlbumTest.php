@@ -38,6 +38,8 @@ it('gives one morning gift per resident cat once a day', function () {
     ($this->api)()->getJson('/api/v1/state')->assertJsonPath('gifts_waiting', 0)
         ->assertJsonFragment(['item' => 'food_rare', 'count' => 2]);
     ($this->api)()->postJson('/api/v1/gifts/claim')->assertStatus(422);
+    $rows = \App\Models\LedgerEntry::where('user_id', $this->user->id)->where('reason', 'gift')->get();
+    expect($rows)->toHaveCount(2)->and($rows->sum('amount'))->toBe(11);
 
     Carbon::setTestNow(now()->addHours(20));
     ($this->api)()->getJson('/api/v1/state')->assertJsonPath('gifts_waiting', 2);

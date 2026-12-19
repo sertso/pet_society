@@ -34,6 +34,7 @@ class MorningGift
                 throw new GameRuleException('no_gift', 'No gift is waiting right now. Come back tomorrow.');
             }
             $cfg = config('porchlings.morning_gift');
+            $foods = Item::where('type', 'food')->get()->keyBy('slug');
             $gifts = [];
             foreach ($user->playerCats()->where('status', 'bonded')->with('cat')->get() as $pc) {
                 /** @var PlayerCat $pc */
@@ -42,7 +43,7 @@ class MorningGift
                 $this->ledger->credit($user, 'gold', $gold, 'gift', $pc);
                 $food = null;
                 if ($this->random->float() < (float) $cfg['food_chance']) {
-                    $food = Item::where('slug', 'food_'.$pc->cat->rarity)->first();
+                    $food = $foods->get('food_'.$pc->cat->rarity);
                     if ($food) {
                         $this->inventory->add($user, $food, (int) $cfg['food_count']);
                     }

@@ -60,6 +60,8 @@ export class YardScene extends Phaser.Scene {
   /** Morning gift boxes by the residents' beds, keyed by cat. */
   private giftImages = new Map<string, Phaser.GameObjects.Image>();
   private claiming = false;
+  /** Residents already petted this session (the server allows one bonding bump a day). */
+  private pettedToday = new Set<string>();
   private toys = new Map<number, { img: Phaser.GameObjects.Image; spot: Pt }>();
   private renaming = false;
   private askedNoRoom = new Set<number>();
@@ -512,9 +514,10 @@ export class YardScene extends Phaser.Scene {
     this.hearts(actor.sprite.x, actor.sprite.y - 40);
     sfx.purr(2.2);
     sfx.heart();
-    if (r) {
+    if (r && !this.pettedToday.has(slug)) {
       // Once a day petting a resident wins back a little bonding (server decides).
       this.api.pet(slug).then((res) => {
+        this.pettedToday.add(slug);
         if (res.gained > 0) {
           this.floatText(actor.sprite.x, actor.sprite.y - 70, `+${res.gained} ♥`, '#d9576b');
           const c = this.state.cats.find((x) => x.cat === slug);
