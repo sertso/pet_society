@@ -17,6 +17,7 @@ RUN composer dump-autoload --optimize --no-dev \
 
 ENV APP_ENV=production \
     APP_DEBUG=false \
+    DB_CONNECTION=pgsql \
     LOG_CHANNEL=stderr \
     SERVER_NAME=":${PORT:-8080}"
 
