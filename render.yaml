@@ -5,6 +5,7 @@ services:
     name: porchlings-api
     runtime: docker
     plan: free
+    region: frankfurt
     dockerContext: ./server
     dockerfilePath: ./server/Dockerfile
     buildFilter:
