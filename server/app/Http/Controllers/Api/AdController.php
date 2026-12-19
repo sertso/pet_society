@@ -79,7 +79,7 @@ class AdController extends Controller
         return response()->json([
             'status' => $ad->status,
             'placement' => $ad->placement,
-            'reward' => $ad->status === 'granted' ? $ad->reward : null,
+            'reward' => $ad->status === 'granted' ? array_diff_key($ad->reward ?? [], ['ledger_id' => 1]) : null,
             'gold' => $request->user()->wallet()->first()->gold,
             'ads' => $ads->offers($request->user()->fresh()),
         ]);

@@ -100,9 +100,10 @@ class AdRewards
 
     private function credit(User $user, int $gold, AdReward $ad): array
     {
-        $this->ledger->credit($user, 'gold', $gold, 'ad', $ad);
+        // Ledger sources have numeric ids and this view's id is a ULID, so the link is kept on the view.
+        $entry = $this->ledger->credit($user, 'gold', $gold, 'ad');
 
-        return ['gold' => $gold];
+        return ['gold' => $gold, 'ledger_id' => $entry->id];
     }
 
     private function assertCanGrant(User $user, string $placement): void
