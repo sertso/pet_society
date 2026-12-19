@@ -6,6 +6,7 @@ on:
     paths: ['client/**', '.github/workflows/client.yml']
   pull_request:
     paths: ['client/**', '.github/workflows/client.yml']
+  workflow_dispatch:
 
 jobs:
   check:
@@ -52,3 +53,63 @@ jobs:
           name: porchlings-debug-apk
           path: client/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+  release:
+    # Signed Play bundle (AAB) with the real AdMob unit and https only. Needs the upload key in
+    # GitHub Secrets (PORCHLINGS_UPLOAD_KEYSTORE_B64, PORCHLINGS_UPLOAD_STORE_PASSWORD); skipped
+    # until they exist. Download the `porchlings-release-aab` artifact and upload it in Play Console.
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.PORCHLINGS_UPLOAD_KEYSTORE_B64 }}
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - if: env.KEYSTORE_B64 == ''
+        run: echo "::notice::No upload key in GitHub Secrets yet; release bundle skipped."
+      - if: env.KEYSTORE_B64 != ''
+        uses: actions/checkout@v4
+      - if: env.KEYSTORE_B64 != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: env.KEYSTORE_B64 != ''
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: env.KEYSTORE_B64 != ''
+        run: npm ci
+      - if: env.KEYSTORE_B64 != ''
+        run: npm run build
+        env:
+          VITE_API_URL: https://porchlings-api-production-25a6a545.up.railway.app/api/v1
+          VITE_GOOGLE_WEB_CLIENT_ID: 553817056746-qefvbd7d6crrmeviia0qrrcrgkkgco6i.apps.googleusercontent.com
+          # Real rewarded unit: only this build. Debug APKs keep Google's demo videos.
+          VITE_ADMOB_REWARDED_UNIT: ca-app-pub-6387020780570316/8794154151
+      - if: env.KEYSTORE_B64 != ''
+        run: npx cap sync android
+        env:
+          PORCHLINGS_RELEASE: '1'
+      - if: env.KEYSTORE_B64 != ''
+        name: Build signed bundle
+        working-directory: client/android
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ./gradlew bundleRelease --no-daemon
+        env:
+          PORCHLINGS_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.jks
+          PORCHLINGS_UPLOAD_STORE_PASSWORD: ${{ secrets.PORCHLINGS_UPLOAD_STORE_PASSWORD }}
+          PORCHLINGS_UPLOAD_KEY_PASSWORD: ${{ secrets.PORCHLINGS_UPLOAD_KEY_PASSWORD }}
+          PORCHLINGS_UPLOAD_KEY_ALIAS: upload
+          # Each run gets a higher versionCode than the last (Play rejects repeats).
+          PORCHLINGS_VERSION_CODE: ${{ github.run_number }}
+          PORCHLINGS_VERSION_NAME: 0.1.${{ github.run_number }}
+      - if: env.KEYSTORE_B64 != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: porchlings-release-aab
+          path: client/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
