@@ -4,7 +4,9 @@
 import { Capacitor } from '@capacitor/core';
 import type { AdPlacement, AdResult, Api } from './api';
 
-// Google's demo rewarded unit until the real one is set (VITE_ADMOB_REWARDED_UNIT).
+// Test builds always play Google's demo videos: tapping real ads on our own phones gets the AdMob account
+// banned. Only a release build sets VITE_ADMOB_REWARDED_UNIT to the real unit
+// (ca-app-pub-6387020780570316/8794154151, see client/.env.example).
 const DEMO_UNIT = 'ca-app-pub-3940256099942544/5224354917';
 const UNIT = (import.meta.env.VITE_ADMOB_REWARDED_UNIT as string | undefined) || DEMO_UNIT;
 

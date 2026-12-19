@@ -25,7 +25,7 @@
 
         </activity>
 
-        <!-- AdMob app id (rewarded videos, behind the server's ADS_ENABLED flag). Google's demo id until the real one exists. -->
+        <!-- AdMob app id (rewarded videos, behind the server's ADS_ENABLED flag). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />
