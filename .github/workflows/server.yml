@@ -76,7 +76,7 @@ jobs:
       - name: Boot and smoke-test
         run: |
           docker run -d --name api --network host \
-            -e PORT=8080 -e APP_KEY=base64:$(openssl rand -base64 32) \
+            -e PORT=8080 -e APP_KEY=plain-random-string-from-the-host \
             -e DB_CONNECTION=pgsql -e DB_URL=postgresql://porch:porch@127.0.0.1:5432/porch \
             porch-api
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/up && break; sleep 2; done

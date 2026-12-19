@@ -2,11 +2,12 @@
 # Container entrypoint: migrate, load the catalog from config, cache config, then serve.
 set -e
 cd /app
-# Render generates APP_KEY as plain base64 of 32 bytes; Laravel expects the base64: prefix.
+# Hosts generate random secrets in different shapes. Laravel needs "base64:" + 32 bytes,
+# so any other APP_KEY string is turned into one deterministically (same input, same key).
 case "$APP_KEY" in
   base64:*) ;;
   "") echo "APP_KEY is not set" >&2; exit 1 ;;
-  *) export APP_KEY="base64:$APP_KEY" ;;
+  *) export APP_KEY="base64:$(php -r 'echo base64_encode(hash("sha256", getenv("APP_KEY"), true));')" ;;
 esac
 php artisan migrate --force
 php artisan db:seed --class=CatalogSeeder --force
