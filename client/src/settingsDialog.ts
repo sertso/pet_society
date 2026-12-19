@@ -1,9 +1,22 @@
 import { setSoundOn, soundOn } from './sfx';
 
 // Settings overlay: Player ID and account deletion (Google Play requires in-app deletion).
-export type SettingsActions = { playerId: number; server: string; onServer: () => void; onDelete: () => Promise<void> };
+export type GoogleLink =
+  | { status: 'linked' }
+  | { status: 'cancelled' }
+  /** That Google account already has a yard: the player may switch to it. */
+  | { status: 'in_use'; idToken: string };
 
-export function openSettings({ playerId, server, onServer, onDelete }: SettingsActions): void {
+export type SettingsActions = {
+  playerId: number;
+  server: string;
+  onServer: () => void;
+  onDelete: () => Promise<void>;
+  /** Omitted where Google sign-in is not available (web dev build). */
+  google?: { linked: boolean; onLink: () => Promise<GoogleLink>; onSwitch: (idToken: string) => Promise<void> };
+};
+
+export function openSettings({ playerId, server, onServer, onDelete, google }: SettingsActions): void {
   if (document.querySelector('.name-dialog')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog';
@@ -35,12 +48,58 @@ export function openSettings({ playerId, server, onServer, onDelete }: SettingsA
     setSoundOn(!soundOn());
     label();
   });
+  const googleBtn = document.createElement('button');
+  googleBtn.type = 'button';
+  googleBtn.className = 'google';
+  const googleNote = document.createElement('small');
+  googleNote.className = 'google-note';
+  if (google?.linked) {
+    googleBtn.textContent = '✓ Saved to your Google account';
+    googleBtn.disabled = true;
+  } else {
+    googleBtn.textContent = 'Sign in with Google';
+    googleNote.textContent = 'Keeps your cats safe if you change phones or reinstall the game.';
+  }
+  let switchToken: string | null = null;
+  googleBtn.addEventListener('click', async () => {
+    if (!google) return;
+    googleBtn.disabled = true;
+    try {
+      if (switchToken) {
+        googleBtn.textContent = 'Loading your yard…';
+        await google.onSwitch(switchToken); // reloads the game
+        return;
+      }
+      googleBtn.textContent = 'Signing in…';
+      const res = await google.onLink();
+      if (res.status === 'linked') {
+        googleBtn.textContent = '✓ Saved to your Google account';
+        googleNote.textContent = 'Sign in with the same account on a new phone to get your cats back.';
+        return;
+      }
+      if (res.status === 'in_use') {
+        switchToken = res.idToken;
+        googleBtn.textContent = 'Load my saved yard';
+        googleNote.textContent = 'This Google account already has a yard. Load it? The yard on this phone now will be left behind.';
+      } else {
+        googleBtn.textContent = 'Sign in with Google';
+      }
+      googleBtn.disabled = false;
+    } catch (e) {
+      googleBtn.disabled = false;
+      googleBtn.textContent = switchToken ? 'Load my saved yard' : 'Sign in with Google';
+      googleNote.textContent = (e as Error).message;
+    }
+  });
+
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close';
   const row = document.createElement('div');
   row.append(close);
-  box.append(title, id, sound, srv, del, row);
+  box.append(title, id);
+  if (google) box.append(googleBtn, googleNote);
+  box.append(sound, srv, del, row);
   wrap.append(box);
   document.body.append(wrap);
   const done = () => wrap.remove();

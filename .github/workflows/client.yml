@@ -43,6 +43,7 @@ jobs:
       - run: npm run build
         env:
           VITE_API_URL: https://porchlings-api-production-25a6a545.up.railway.app/api/v1
+          VITE_GOOGLE_WEB_CLIENT_ID: 553817056746-qefvbd7d6crrmeviia0qrrcrgkkgco6i.apps.googleusercontent.com
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: client/android

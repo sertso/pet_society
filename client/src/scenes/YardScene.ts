@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { Api, ApiError, GameState, Visit, serverAddress, setServerAddress } from '../api';
 import { CatActor, loadCat } from '../catSprite';
 import { askName } from '../nameDialog';
-import { openSettings } from '../settingsDialog';
+import { GoogleLink, openSettings } from '../settingsDialog';
+import { googleAvailable, googleIdToken } from '../googleSignIn';
 import { openCatCard, openNoRoom } from '../catCard';
 import { LeaveWarning } from '../leaveWarning';
 import { ITEM, ITEM_PX_PER_UNIT, YARD, YARD_PX_PER_UNIT, project } from '../iso';
@@ -108,6 +109,28 @@ export class YardScene extends Phaser.Scene {
           this.time.removeAllEvents();
           window.location.reload(); // starts over as a new guest
         },
+        google: googleAvailable()
+          ? {
+              linked: this.state.player.google_linked,
+              onLink: async (): Promise<GoogleLink> => {
+                const idToken = await googleIdToken();
+                if (!idToken) return { status: 'cancelled' };
+                try {
+                  await this.api.linkGoogle(idToken);
+                } catch (e) {
+                  if (e instanceof ApiError && e.code === 'google_account_in_use') return { status: 'in_use', idToken };
+                  throw e;
+                }
+                await this.refresh();
+                return { status: 'linked' };
+              },
+              onSwitch: async (idToken: string) => {
+                await this.api.signInGoogle(idToken);
+                this.time.removeAllEvents();
+                window.location.reload();
+              },
+            }
+          : undefined,
       });
     });
     this.hint = hud(this.text(W / 2, 652, 'Waiting for a visitor…', 16));

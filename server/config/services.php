@@ -37,7 +37,10 @@ return [
 
     // Google sign-in: OAuth client ids (web + Android) that may appear as the ID token audience.
     'google' => [
-        'client_ids' => array_values(array_filter(explode(',', (string) env('GOOGLE_CLIENT_IDS', '')))),
+        // Client ids are public (they ship inside the app); the web client is the default audience
+        // so a host without GOOGLE_CLIENT_IDS still accepts sign-ins from the app.
+        'client_ids' => array_values(array_filter(explode(',', (string) env('GOOGLE_CLIENT_IDS',
+            '553817056746-qefvbd7d6crrmeviia0qrrcrgkkgco6i.apps.googleusercontent.com')))),
         'certs_url' => 'https://www.googleapis.com/oauth2/v3/certs',
     ],
 

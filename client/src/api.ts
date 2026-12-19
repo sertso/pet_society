@@ -76,6 +76,16 @@ export class Api {
     localStorage.setItem(TOKEN_KEY, res.token);
   }
 
+  /** Link this (guest) game to a Google account so it can be restored on any device. */
+  linkGoogle(idToken: string) { return this.request<{ linked: boolean }>('POST', '/auth/google/link', { id_token: idToken }); }
+
+  /** Switch this device to the game linked to that Google account. */
+  async signInGoogle(idToken: string): Promise<void> {
+    const res = await this.request<{ token: string }>('POST', '/auth/google', { id_token: idToken, locale: navigator.language.slice(0, 5) });
+    this.token = res.token;
+    localStorage.setItem(TOKEN_KEY, res.token);
+  }
+
   state() { return this.request<GameState>('GET', '/state'); }
   tick() { return this.request<{ visits: Visit[] }>('POST', '/yard/tick'); }
   expand(side: 'left' | 'right') { return this.request<{ gold: number }>('POST', '/yard/expand', { side }); }
