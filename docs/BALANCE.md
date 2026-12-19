@@ -36,7 +36,7 @@ are bonded there are no visits, so nothing earns or spends: the post-content eco
 3. **First Legendary in ~2 days** for a casual player. Owner asked to raise Legendary, so this
    looks intended, but it also means the rarest cat is not a long-term goal.
 
-## Levers (owner decision; not changed)
+## Levers (owner decision 2026-12-19: keep the current pace; revisit only with tester data)
 
 - Halve every positive bonding gain (matched food +0.5): first bond 3.7 days, all 15 in ~24 days
   at 12 visits/day (`--set=bonding.by_tier_diff.0=0.5 --set=bonding.by_tier_diff.1=1
