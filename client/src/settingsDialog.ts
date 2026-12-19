@@ -1,4 +1,4 @@
-import { setSoundOn, soundOn } from './sfx';
+import { musicOn, setMusicOn, setSoundOn, soundOn } from './sfx';
 
 // Settings overlay: Player ID and account deletion (Google Play requires in-app deletion).
 export type GoogleLink =
@@ -47,6 +47,16 @@ export function openSettings({ playerId, server, onServer, onDelete, google }: S
   sound.addEventListener('click', () => {
     setSoundOn(!soundOn());
     label();
+  });
+  const music = document.createElement('button');
+  music.type = 'button';
+  music.style.width = '100%';
+  music.style.marginBottom = '10px';
+  const musicLabel = () => (music.textContent = `Music: ${musicOn() ? 'on' : 'off'}`);
+  musicLabel();
+  music.addEventListener('click', () => {
+    setMusicOn(!musicOn());
+    musicLabel();
   });
   const googleBtn = document.createElement('button');
   googleBtn.type = 'button';
@@ -99,7 +109,7 @@ export function openSettings({ playerId, server, onServer, onDelete, google }: S
   row.append(close);
   box.append(title, id);
   if (google) box.append(googleBtn, googleNote);
-  box.append(sound, srv, del, row);
+  box.append(sound, music, srv, del, row);
   wrap.append(box);
   document.body.append(wrap);
   const done = () => wrap.remove();
