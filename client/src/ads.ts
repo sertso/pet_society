@@ -26,9 +26,11 @@ function admob(): Promise<AdMobModule | null> {
     let info = await AdMob.requestConsentInfo();
     if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
     if (!info.canRequestAds) {
+      sdk = null; // ask again on the next tap
       sdkError = 'ad consent not given';
       return null;
     }
+    sdkError = '';
     // Content rating is about PEGI 3: ads must fit it (Play ads policy), so General only.
     await AdMob.initialize({ maxAdContentRating: MaxAdContentRating.General });
     return mod;
@@ -54,6 +56,9 @@ export async function showAdPrivacyOptions(): Promise<void> {
   sdk = null; // the choice may have changed
 }
 
+/** Test builds show the SDK's reason so a phone test can tell us what failed; release builds stay generic. */
+const why = (detail: string) => (TEST_BUILD && detail.trim() ? ` (${detail.trim()})` : '');
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -76,7 +81,7 @@ async function play(api: Api, placement: AdPlacement, visitId?: number): Promise
   const native = Capacitor.isNativePlatform();
   // On the phone a reward always needs a video that was really shown; only the web dev build skips it.
   const ads = native ? await admob() : null;
-  if (native && !ads) return `The video could not start (${sdkError || 'ads unavailable'}). Please try again later.`;
+  if (native && !ads) return `The video could not start${why(sdkError)}. Please try again later.`;
   const view = await api.adStart(placement, visitId);
   if (ads) {
     try {
@@ -86,7 +91,8 @@ async function play(api: Api, placement: AdPlacement, visitId?: number): Promise
     } catch (e) {
       const err = e as { code?: string; message?: string };
       if (err.code === 'REWARDED_AD_CANCELLED') return 'The video was closed early, so there is no reward this time.';
-      return `No video is available right now (${err.code ?? ''} ${err.message ?? ''}). Please try again later.`;
+      console.error('rewarded ad failed', err);
+      return `No video is available right now${why(`${err.code ?? ''} ${err.message ?? ''}`)}. Please try again later.`;
     }
   } else if (!view.fake) {
     return 'Videos play in the phone app.';
