@@ -624,7 +624,10 @@ export class YardScene extends Phaser.Scene {
     };
   }
 
-  private showCard(slug: string, resident?: Resident) {
+  private showCard(slug: string, residentArg?: Resident) {
+    // A visitor that just moved in still carries its visitor tap handler: look the resident up by name.
+    // Whether it lives here comes from the state, not from which tap handler fired.
+    const resident = residentArg ?? this.residents.get(slug) ?? this.isBonded(slug);
     sfx.tap();
     const rarity = this.catRarity(slug);
     const meta = (this.textures.get(slug).customData as { meta?: { porchlings?: { anims: Record<string, { frames: number; fps: number }> } } }).meta?.porchlings;
