@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CatController;
 use App\Http\Controllers\Api\GameStateController;
 use App\Http\Controllers\Api\ShopController;
 use App\Http\Controllers\Api\YardController;
@@ -17,5 +18,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/yard/place', [YardController::class, 'place']);
         Route::post('/yard/remove', [YardController::class, 'remove']);
         Route::post('/shop/buy', [ShopController::class, 'buy']);
+        Route::patch('/cats/{cat}', [CatController::class, 'update']);
     });
 });

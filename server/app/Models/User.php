@@ -26,6 +26,8 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'last_fed_at' => 'datetime',
             'last_visit_ended_at' => 'datetime',
+            'decay_applied_until' => 'datetime',
+            'last_feeding_day' => 'date',
             'password' => 'hashed',
         ];
     }

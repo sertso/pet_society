@@ -6,17 +6,20 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\VisitResource;
 use App\Models\Cat;
 use App\Models\Item;
+use App\Services\Decay;
 use App\Services\VisitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class GameStateController extends Controller
 {
-    public function show(Request $request, VisitService $visits): JsonResponse
+    public function show(Request $request, VisitService $visits, Decay $decay): JsonResponse
     {
         $user = $request->user();
-        $user->forceFill(['last_login_at' => now()])->save();
+        $decayed = $decay->apply($user);
+        $user->refresh()->forceFill(['last_login_at' => now()])->save();
         $visit = $visits->current($user);
+        $warn = $decay->nextToLeave($user);
 
         return response()->json([
             'wallet' => ['gold' => $user->wallet->gold, 'paid' => $user->wallet->paid],
@@ -24,8 +27,13 @@ class GameStateController extends Controller
                 ->map(fn ($r) => ['item' => $r->item->slug, 'count' => $r->count])->values(),
             'yard' => $user->yardSlots()->with('item:id,slug')->get()
                 ->map(fn ($s) => ['id' => $s->id, 'item' => $s->item->slug, 'x' => $s->x, 'y' => $s->y])->values(),
-            'cats' => $user->playerCats()->with('cat:id,slug')->get()
-                ->map(fn ($pc) => ['cat' => $pc->cat->slug, 'bonding' => $pc->bonding, 'status' => $pc->status, 'name' => $pc->name])->values(),
+            'cats' => $user->playerCats()->with(['cat:id,slug', 'bed:id,slug'])->get()
+                ->map(fn ($pc) => ['cat' => $pc->cat->slug, 'bonding' => $pc->bonding, 'status' => $pc->status, 'name' => $pc->name, 'bed' => $pc->bed?->slug])->values(),
+            'sitter_tokens' => (int) $user->sitter_tokens,
+            // Since the last open: missed days, tokens used, cats that left.
+            'decay' => $decayed,
+            // For the local "come back within 24 h" notification; null when nobody would leave.
+            'leave_warning' => $warn ? ['cat' => $warn->cat->slug, 'name' => $warn->name ?? $warn->cat->name] : null,
             'visit' => $visit ? new VisitResource($visit->load('cat')) : null,
             'catalog' => [
                 'items' => Item::all(['slug', 'name', 'type', 'tier', 'gold_price']),

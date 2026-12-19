@@ -28,6 +28,23 @@ return [
         'first_bond_multiplier' => 3,
     ],
 
+    // Daily decay of bonded cats (rates per rarity are in 'rarities.*.daily_decay').
+    'decay' => [
+        'period_hours' => 24,
+        'wrong_bed' => 1.0, // extra loss per period when the bed tier is below the cat tier
+    ],
+
+    'sitter' => [
+        'every_feeding_days' => 7, // one token per this many distinct feeding days
+        'max_tokens' => 2,
+    ],
+
+    // Bonded cat names: the only player text others may see, so it is filtered.
+    'names' => [
+        'min' => 1,
+        'max' => 16,
+    ],
+
     'visits' => [
         // A new visitor may arrive this many seconds after the previous one left.
         'interval_seconds' => 20,

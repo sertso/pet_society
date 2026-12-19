@@ -13,7 +13,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 ## P1: MVP
 7. Visits: /yard/tick, rarity roll, cat walk-in, feed choice, gold drop and collect.
 8. Bonding + satisfaction table, fast first bond, scripted early Rare/Epic.
-9. Bonded cats: naming (profanity filter), beds, wrong-bed decay, daily decay by rarity, leaving, Cat-sitter tokens.
+9. Bonded cats: naming (profanity filter), beds, wrong-bed decay, daily decay by rarity, leaving, Cat-sitter tokens. Server DONE 2026-12-19 (PATCH /cats/{cat}, lazy decay on /state). Left: client screens, replace the starter name blocklist with a maintained multi-language list, way to regain bonding (open question in GAME_DESIGN).
 10. Album with silhouettes and favorite-toy hints.
 11. Shop + inventory + placing items; yard expansion.
 12. Morning gift; petting; leave-warning local notification.

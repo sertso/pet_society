@@ -22,6 +22,7 @@ class VisitService
         private RandomSource $random,
         private Ledger $ledger,
         private Inventory $inventory,
+        private Decay $decay,
     ) {}
 
     /** The visit currently in the yard (arrived or fed), after expiring an ignored visitor. */
@@ -127,6 +128,7 @@ class VisitService
                 'gold_left' => $this->random->int($min, $max),
             ])->save();
             $user->forceFill(['last_fed_at' => now()])->save();
+            $this->decay->recordFeeding($user);
 
             return $visit;
         });

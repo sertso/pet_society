@@ -1,0 +1,25 @@
+# One lowercase word per line, matched after normalising (lowercase, leetspeak).
+# Plain words block a whole word of the name; a leading ~ blocks it anywhere (also inside words).
+# Starter list only: replace with a maintained multi-language list before the closed test (backlog).
+ass
+~bitch
+bastard
+boob
+cock
+crap
+~cunt
+dick
+~fuck
+nazi
+~nigg
+penis
+~porn
+~pussy
+rape
+sex
+~shit
+~slut
+~twat
+vagina
+~whore
+~hitler

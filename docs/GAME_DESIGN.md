@@ -51,7 +51,8 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 - Below 5 the cat leaves (`left`). Its items return to inventory; its leftover bonding keeps its return chance high.
 - **Cat-sitter token:** earned once per 7 feeding days, max 2 held, never sold. Spent automatically to skip one missed day of decay.
 - **Leave warning:** when the app closes, schedule a local notification: "If you don't come back within 24 hours, <cat name> will leave." It names the first cat that would leave.
-- Decay is computed lazily on login from `last_fed_at`; no cron needed.
+- Decay is computed lazily on login from `last_fed_at`; no cron needed. Built 2026-12-19 (`App\Services\Decay`); `/state` returns `decay` (missed periods, tokens used, cats that left) and `leave_warning`.
+- *Open question:* bonded cats no longer visit, so lost bonding can't be won back while they stay. Proposal: feeding a bonded cat at its bed (or petting / morning gift) restores bonding up to 10.
 
 ## Beds
 - Every bonded cat needs its own bed. Bed tiers match rarities; a cat needs a bed of its tier or higher.

@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\CatCare;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CatController extends Controller
+{
+    public function update(Request $request, string $cat, CatCare $care): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:64'],
+            'bed' => ['sometimes', 'nullable', 'string', 'max:64'],
+        ]);
+        $user = $request->user();
+        DB::transaction(function () use ($data, $care, $user, $cat) {
+            if (array_key_exists('name', $data)) {
+                $care->rename($user, $cat, $data['name']);
+            }
+            if (array_key_exists('bed', $data)) {
+                $care->setBed($user, $cat, $data['bed']);
+            }
+        });
+        $pc = $care->bonded($user, $cat)->load('bed');
+
+        return response()->json(['cat' => $cat, 'name' => $pc->name, 'bed' => $pc->bed?->slug, 'bonding' => $pc->bonding]);
+    }
+}
