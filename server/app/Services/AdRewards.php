@@ -154,7 +154,8 @@ class AdRewards
         $visit = $ad->visit_id ? Visit::with('cat:id,rarity')->whereKey($ad->visit_id)->where('user_id', $user->id)->first() : null;
         if (! $visit || $visit->status !== 'collected' || ! $visit->ended_at || (int) $visit->gold_left <= 0
             || ! in_array($visit->cat?->rarity, $cfg['rarities'], true)
-            || $visit->ended_at->diffInMinutes(now()) > (int) $cfg['minutes']) {
+            // The window is judged when the player tapped "watch", not when the video's callback lands.
+            || $visit->ended_at->diffInMinutes($ad->created_at ?? now()) > (int) $cfg['minutes']) {
             return false;
         }
 

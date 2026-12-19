@@ -1152,12 +1152,17 @@ export class YardScene extends Phaser.Scene {
    * Owner idea 2026-12-19: after a rare cat's coin, a small "▶ x2" chip floats there for a few seconds.
    * No dialog and nothing to dismiss: ignoring it is the default (opt-in rewarded videos only).
    */
+  private coinChip: Phaser.GameObjects.Container | null = null;
+
   private offerCoinDouble(x: number, y: number, visitId: number, gold: number) {
+    this.coinChip?.destroy(); // one offer at a time: the newest coin
+    x = Phaser.Math.Clamp(x, 50, W - 50);
     const bg = this.add.graphics();
     bg.fillStyle(0x4f8f5c, 1).fillRoundedRect(-40, -13, 80, 30, 15);
     bg.fillStyle(0x6fae7a, 1).fillRoundedRect(-40, -16, 80, 30, 15);
     const label = this.text(0, -1, `▶ +${gold} 🪙`, 15).setColor('#ffffff').setFontStyle('bold');
     const chip = this.add.container(x, y - 52, [bg, label]).setDepth(6100).setSize(84, 34).setInteractive({ useHandCursor: true });
+    this.coinChip = chip;
     chip.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: chip, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });
     const remove = () => {

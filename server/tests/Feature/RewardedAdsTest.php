@@ -211,3 +211,19 @@ it('never doubles someone else\'s coin', function () {
         'status' => 'collected', 'gold_left' => 12, 'arrived_at' => now(), 'ended_at' => now()]);
     ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $visit->id])->assertStatus(422);
 });
+
+it('doubles a coin once even with two videos started for it, and honours a tap just in time', function () {
+    $visit = \App\Models\Visit::create(['user_id' => $this->user->id, 'cat_id' => Cat::where('rarity', 'legendary')->value('id'),
+        'status' => 'fed', 'gold_left' => 20, 'arrived_at' => now()]);
+    ($this->api)()->postJson('/api/v1/yard/collect', ['visit_id' => $visit->id])->assertOk();
+    ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double'])->assertStatus(422); // visit_id required
+    Carbon::setTestNow(now()->addMinutes(4)->addSeconds(50));
+    $a = ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $visit->id])->json('id');
+    $b = ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'visit_double', 'visit_id' => $visit->id])->json('id');
+    Carbon::setTestNow(now()->addSeconds(40)); // the video ends after the 5-minute window
+    foreach ([$a => 'tx-a', $b => 'tx-b'] as $id => $tx) {
+        $this->get(($this->callback)(['custom_data' => $id, 'user_id' => (string) $this->user->id, 'transaction_id' => $tx]))->assertOk();
+    }
+    expect(AdReward::find($a)->status)->toBe('granted')->and(AdReward::find($b)->status)->toBe('refused');
+    expect((int) LedgerEntry::where('user_id', $this->user->id)->where('reason', 'ad')->sum('amount'))->toBe(20);
+});
