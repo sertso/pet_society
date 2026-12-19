@@ -1,0 +1,91 @@
+<?php
+
+// Balance numbers live here (CLAUDE.md: never hard-coded in logic). Tune via the balance simulation.
+return [
+
+    // Tiers 1..5 map to rarities.
+    'rarities' => [
+        'common' => ['tier' => 1, 'base_odds' => 50, 'gold' => [1, 3], 'daily_decay' => 2.0],
+        'uncommon' => ['tier' => 2, 'base_odds' => 27, 'gold' => [4, 8], 'daily_decay' => 1.5],
+        'rare' => ['tier' => 3, 'base_odds' => 13, 'gold' => [10, 20], 'daily_decay' => 1.0],
+        'epic' => ['tier' => 4, 'base_odds' => 7, 'gold' => [30, 50], 'daily_decay' => 0.75],
+        'legendary' => ['tier' => 5, 'base_odds' => 3, 'gold' => [80, 120], 'daily_decay' => 0.5],
+    ],
+
+    // w_c = (1 + k * bonding) * (1 + fav_c)
+    'cat_pick' => [
+        'bonding_k' => 0.5,
+        'favorite_toy_bonus' => 1.0,
+    ],
+
+    // Bonding change by (food tier - cat tier), clamped to the table's range.
+    'bonding' => [
+        'min' => 0,
+        'max' => 10,
+        'bonded_at' => 10,
+        'leaves_below' => 5,
+        'by_tier_diff' => [-4 => -1, -3 => -1, -2 => 0, -1 => 0, 0 => 1, 1 => 2, 2 => 3, 3 => 3, 4 => 3],
+        'first_bond_multiplier' => 3,
+    ],
+
+    'visits' => [
+        // A new visitor may arrive this many seconds after the previous one left.
+        'interval_seconds' => 20,
+        // A visitor that is not fed within this time walks away.
+        'patience_seconds' => 120,
+    ],
+
+    // Catalog prices (gold). Food and toys are gold-only (CLAUDE.md).
+    'catalog' => [
+        'food' => [
+            'food_common' => ['name' => 'Kibble', 'tier' => 1, 'gold' => 1],
+            'food_uncommon' => ['name' => 'Tuna bites', 'tier' => 2, 'gold' => 4],
+            'food_rare' => ['name' => 'Chicken drumstick', 'tier' => 3, 'gold' => 10],
+            'food_epic' => ['name' => 'Salmon plate', 'tier' => 4, 'gold' => 28],
+            'food_legendary' => ['name' => 'Golden fish', 'tier' => 5, 'gold' => 70],
+        ],
+        'toy' => [
+            // odds_bonus multiplies base rarity odds: w_r = base_r * (1 + bonus_r)
+            'toy_yarn' => ['name' => 'Yarn ball', 'gold' => 30, 'odds_bonus' => ['uncommon' => 0.10, 'rare' => 0.10]],
+            'toy_mouse' => ['name' => 'Toy mouse', 'gold' => 40, 'odds_bonus' => ['uncommon' => 0.15, 'rare' => 0.10]],
+            'toy_bell_ball' => ['name' => 'Bell ball', 'gold' => 60, 'odds_bonus' => ['rare' => 0.20, 'epic' => 0.10]],
+            'toy_box' => ['name' => 'Cardboard box', 'gold' => 80, 'odds_bonus' => ['rare' => 0.20, 'epic' => 0.15]],
+            'toy_feather' => ['name' => 'Feather wand', 'gold' => 150, 'odds_bonus' => ['epic' => 0.30, 'legendary' => 0.20]],
+            'toy_scratch_post' => ['name' => 'Scratching post', 'gold' => 300, 'odds_bonus' => ['epic' => 0.30, 'legendary' => 0.40]],
+        ],
+        'bed' => [
+            'bed_common' => ['name' => 'Cozy box', 'tier' => 1, 'gold' => 20],
+            'bed_uncommon' => ['name' => 'Round cushion', 'tier' => 2, 'gold' => 80],
+            'bed_rare' => ['name' => 'Wicker basket', 'tier' => 3, 'gold' => 250],
+            'bed_epic' => ['name' => 'Cat tent', 'tier' => 4, 'gold' => 700],
+            'bed_legendary' => ['name' => 'Royal cushion', 'tier' => 5, 'gold' => 2000],
+        ],
+    ],
+
+    // Cats: slug => [name, rarity, favorite toy]. Slugs match art/blender/porch/looks.py.
+    'cats' => [
+        'ginger_tabby' => ['Ginger', 'common', 'toy_yarn'],
+        'smokey' => ['Smokey', 'common', 'toy_box'],
+        'midnight' => ['Midnight', 'common', 'toy_mouse'],
+        'tuxedo' => ['Tux', 'common', 'toy_bell_ball'],
+        'cream_tabby' => ['Biscuit', 'common', 'toy_yarn'],
+        'calico' => ['Patches', 'uncommon', 'toy_mouse'],
+        'silver_tabby' => ['Silver', 'uncommon', 'toy_feather'],
+        'leopard' => ['Pepper', 'uncommon', 'toy_scratch_post'],
+        'blue_british' => ['Earl', 'uncommon', 'toy_box'],
+        'siamese' => ['Mochi', 'rare', 'toy_feather'],
+        'snowball' => ['Snowball', 'rare', 'toy_yarn'],
+        'maine_coon' => ['Bear', 'rare', 'toy_scratch_post'],
+        'lavender' => ['Lavender', 'epic', 'toy_bell_ball'],
+        'mint' => ['Minty', 'epic', 'toy_feather'],
+        'moon_cat' => ['Luna', 'legendary', 'toy_scratch_post'],
+    ],
+
+    'wallet' => [
+        'starting_gold' => 50,
+    ],
+
+    'starter_items' => [
+        'food_common' => 5,
+    ],
+];
