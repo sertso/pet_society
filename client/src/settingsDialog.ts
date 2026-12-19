@@ -5,7 +5,7 @@ export type GoogleLink =
   | { status: 'linked' }
   | { status: 'cancelled' }
   /** That Google account already has a yard: the player may switch to it. */
-  | { status: 'in_use'; idToken: string };
+  | { status: 'in_use' };
 
 export type SettingsActions = {
   playerId: number;
@@ -13,7 +13,7 @@ export type SettingsActions = {
   onServer: () => void;
   onDelete: () => Promise<void>;
   /** Omitted where Google sign-in is not available (web dev build). */
-  google?: { linked: boolean; onLink: () => Promise<GoogleLink>; onSwitch: (idToken: string) => Promise<void> };
+  google?: { linked: boolean; onLink: () => Promise<GoogleLink>; onSwitch: () => Promise<void> };
 };
 
 export function openSettings({ playerId, server, onServer, onDelete, google }: SettingsActions): void {
@@ -60,14 +60,14 @@ export function openSettings({ playerId, server, onServer, onDelete, google }: S
     googleBtn.textContent = 'Sign in with Google';
     googleNote.textContent = 'Keeps your cats safe if you change phones or reinstall the game.';
   }
-  let switchToken: string | null = null;
+  let canSwitch = false;
   googleBtn.addEventListener('click', async () => {
     if (!google) return;
     googleBtn.disabled = true;
     try {
-      if (switchToken) {
+      if (canSwitch) {
         googleBtn.textContent = 'Loading your yard…';
-        await google.onSwitch(switchToken); // reloads the game
+        await google.onSwitch(); // reloads the game
         return;
       }
       googleBtn.textContent = 'Signing in…';
@@ -78,7 +78,7 @@ export function openSettings({ playerId, server, onServer, onDelete, google }: S
         return;
       }
       if (res.status === 'in_use') {
-        switchToken = res.idToken;
+        canSwitch = true;
         googleBtn.textContent = 'Load my saved yard';
         googleNote.textContent = 'This Google account already has a yard. Load it? The yard on this phone now will be left behind.';
       } else {
@@ -87,7 +87,7 @@ export function openSettings({ playerId, server, onServer, onDelete, google }: S
       googleBtn.disabled = false;
     } catch (e) {
       googleBtn.disabled = false;
-      googleBtn.textContent = switchToken ? 'Load my saved yard' : 'Sign in with Google';
+      googleBtn.textContent = canSwitch ? 'Load my saved yard' : 'Sign in with Google';
       googleNote.textContent = (e as Error).message;
     }
   });

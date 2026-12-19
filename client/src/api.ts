@@ -79,6 +79,9 @@ export class Api {
   /** Link this (guest) game to a Google account so it can be restored on any device. */
   linkGoogle(idToken: string) { return this.request<{ linked: boolean }>('POST', '/auth/google/link', { id_token: idToken }); }
 
+  /** Revokes this device's token on the server (the account itself stays). */
+  logout() { return this.request<{ ok: boolean }>('POST', '/auth/logout', {}); }
+
   /** Switch this device to the game linked to that Google account. */
   async signInGoogle(idToken: string): Promise<void> {
     const res = await this.request<{ token: string }>('POST', '/auth/google', { id_token: idToken, locale: navigator.language.slice(0, 5) });

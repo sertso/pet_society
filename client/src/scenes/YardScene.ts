@@ -118,13 +118,17 @@ export class YardScene extends Phaser.Scene {
                 try {
                   await this.api.linkGoogle(idToken);
                 } catch (e) {
-                  if (e instanceof ApiError && e.code === 'google_account_in_use') return { status: 'in_use', idToken };
+                  if (e instanceof ApiError && e.code === 'google_account_in_use') return { status: 'in_use' };
                   throw e;
                 }
                 await this.refresh();
                 return { status: 'linked' };
               },
-              onSwitch: async (idToken: string) => {
+              onSwitch: async () => {
+                // A fresh token: the one from the link attempt may have expired (about 1 h).
+                const idToken = await googleIdToken();
+                if (!idToken) throw new Error('Sign-in was cancelled.');
+                await this.api.logout().catch(() => undefined); // the guest yard left behind keeps no live token
                 await this.api.signInGoogle(idToken);
                 this.time.removeAllEvents();
                 window.location.reload();
