@@ -24,8 +24,10 @@ class Shop
                     throw new GameRuleException('no_bed_room', 'No room for another bed. Open the right side of the yard.');
                 }
             }
+            // Food: $quantity counts packs (config food_pack items each); gold_price is per pack.
+            $units = $item->type === 'food' ? $quantity * (int) config('porchlings.food_pack') : $quantity;
             $this->ledger->debit($user, 'gold', $item->gold_price * $quantity, 'shop', $item);
-            $this->inventory->add($user, $item, $quantity);
+            $this->inventory->add($user, $item, $units);
         });
     }
 }

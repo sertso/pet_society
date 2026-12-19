@@ -16,9 +16,12 @@ class BalanceSimulator
 {
     private array $cfg;
 
+    private int $foodPack;
+
     public function __construct(array $config, private int $seed = 1, private int $foodReserve = 10)
     {
         $this->cfg = $config;
+        $this->foodPack = (int) ($config['food_pack'] ?? 1);
     }
 
     /** @return array<string, mixed> one player's milestones (in visits) and economy totals */
@@ -89,10 +92,10 @@ class BalanceSimulator
                     $food = $fs;
                     break;
                 }
-                if ($gold >= $f['gold']) {
+                if ($gold >= $f['gold']) { // buys one pack
                     $gold -= $f['gold'];
                     $spentFood += $f['gold'];
-                    $inv[$fs] = ($inv[$fs] ?? 0) + 1;
+                    $inv[$fs] = ($inv[$fs] ?? 0) + $this->foodPack;
                     $food = $fs;
                     break;
                 }

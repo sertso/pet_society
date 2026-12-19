@@ -17,7 +17,6 @@ const TABS: [Tab, string, string][] = [
   ['accessory', 'Accessories', '🎀'],
   ['yard', 'Yard', '🏡'],
 ];
-const FOOD_PACK = 5;
 let lastTab: Tab = 'food';
 
 export function openShop({ state, onBuy, onExpand }: ShopActions): void {
@@ -109,9 +108,10 @@ export function openShop({ state, onBuy, onExpand }: ShopActions): void {
     if (tab === 'food' || tab === 'toy') {
       for (const item of s.catalog.items.filter((i) => i.type === tab && i.gold_price !== null)) {
         if (tab === 'food') {
-          const price = (item.gold_price ?? 0) * FOOD_PACK;
-          grid.append(card(`assets/items/${item.slug}.png`, '', item.name, `×${FOOD_PACK} · you have ${owned(item.slug)}`, `${price} 🪙`, s.wallet.gold < price,
-            () => void act(() => onBuy(item.slug, FOOD_PACK))));
+          const price = item.gold_price ?? 0; // one pack (server price is per pack)
+          const pack = s.catalog.food_pack ?? 1;
+          grid.append(card(`assets/items/${item.slug}.png`, '', item.name, `×${pack} · you have ${owned(item.slug)}`, `${price} 🪙`, s.wallet.gold < price,
+            () => void act(() => onBuy(item.slug, 1))));
         } else {
           const placed = s.yard.some((y) => y.item === item.slug);
           const price = item.gold_price ?? 0;

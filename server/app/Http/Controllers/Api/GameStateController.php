@@ -45,6 +45,7 @@ class GameStateController extends Controller
             'catalog' => [
                 'items' => Item::all(['slug', 'name', 'type', 'tier', 'gold_price']),
                 'cats' => Cat::all(['slug', 'name', 'rarity']),
+                'food_pack' => (int) config('porchlings.food_pack'), // food gold_price is per pack
             ],
         ]);
     }

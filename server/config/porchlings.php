@@ -60,14 +60,18 @@ return [
         'patience_seconds' => 120,
     ],
 
+    // Food is sold in packs of this many; a food item's 'gold' is the price of one pack.
+    // Owner 2026-12-19: 10 kibble for 5 gold (was 5 for 5), so feeding commons ends in profit.
+    'food_pack' => 10,
+
     // Catalog prices (gold). Food and toys are gold-only (CLAUDE.md).
     'catalog' => [
-        'food' => [
-            'food_common' => ['name' => 'Kibble', 'tier' => 1, 'gold' => 1],
-            'food_uncommon' => ['name' => 'Tuna bites', 'tier' => 2, 'gold' => 4],
-            'food_rare' => ['name' => 'Chicken drumstick', 'tier' => 3, 'gold' => 10],
-            'food_epic' => ['name' => 'Salmon plate', 'tier' => 4, 'gold' => 28],
-            'food_legendary' => ['name' => 'Golden fish', 'tier' => 5, 'gold' => 70],
+        'food' => [ // price per pack of 'food_pack'
+            'food_common' => ['name' => 'Kibble', 'tier' => 1, 'gold' => 5],
+            'food_uncommon' => ['name' => 'Tuna bites', 'tier' => 2, 'gold' => 20],
+            'food_rare' => ['name' => 'Chicken drumstick', 'tier' => 3, 'gold' => 50],
+            'food_epic' => ['name' => 'Salmon plate', 'tier' => 4, 'gold' => 140],
+            'food_legendary' => ['name' => 'Golden fish', 'tier' => 5, 'gold' => 350],
         ],
         'toy' => [
             // odds_bonus multiplies base rarity odds: w_r = base_r * (1 + bonus_r)

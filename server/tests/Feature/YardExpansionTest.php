@@ -31,7 +31,7 @@ it('sells each side once for gold and reports it in state', function () {
 
 it('refuses an expansion the player cannot afford', function () {
     ($this->api)()->postJson('/api/v1/yard/expand', ['side' => 'right'])->assertOk(); // 1050 -> 450
-    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'food_legendary'])->assertOk(); // -> 380
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'food_legendary'])->assertOk(); // -> 100
     ($this->api)()->postJson('/api/v1/yard/expand', ['side' => 'left'])->assertStatus(422);
     expect($this->user->fresh()->yard_left)->toBeFalse();
 });

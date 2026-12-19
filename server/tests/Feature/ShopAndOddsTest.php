@@ -14,8 +14,12 @@ beforeEach(function () {
 });
 
 it('buys food with gold and refuses when gold runs out', function () {
-    $this->withToken($this->token)->postJson('/api/v1/shop/buy', ['item' => 'food_uncommon', 'quantity' => 3])
-        ->assertOk()->assertJsonPath('gold', 50 - 3 * 4);
+    // Food comes in packs: 2 packs of 10 tuna bites for 20 gold each.
+    $this->withToken($this->token)->postJson('/api/v1/shop/buy', ['item' => 'food_uncommon', 'quantity' => 2])
+        ->assertOk()->assertJsonPath('gold', 50 - 2 * 20);
+    $this->withToken($this->token)->getJson('/api/v1/state')
+        ->assertJsonPath('catalog.food_pack', 10)
+        ->assertJsonFragment(['item' => 'food_uncommon', 'count' => 20]);
     $this->withToken($this->token)->postJson('/api/v1/shop/buy', ['item' => 'toy_scratch_post'])
         ->assertStatus(422)->assertJsonPath('error', 'insufficient_funds');
 });

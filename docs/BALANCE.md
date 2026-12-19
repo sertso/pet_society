@@ -57,6 +57,13 @@ more beds are bought (20 to 2000 gold). Room: 4 beds in the base yard, +4 with t
 expansion (600 gold). A cat that reaches 10 with no free bed loses 1 bonding at collect. The left side (400 gold) adds a second bowl (two visitors at once).
 The simulator does not model either yet, so "all 15 bonded" above assumes unlimited room.
 
+## Food packs (2026-12-19)
+
+Owner: kibble 5 for 5 gold meant feeding a common cat (1-3 gold) barely broke even. Food is now
+sold in packs of 10 (`food_pack`) for the old price of 5, so every food costs half per feed:
+kibble 0.5, tuna 2, drumstick 5, salmon 14, golden fish 35. Sim (500 players, 12 visits/day):
+gold on day 7 median 88, nobody runs out of gold and food.
+
 ## Levers (owner decision 2026-12-19: keep the current pace; revisit only with tester data)
 
 - Halve every positive bonding gain (matched food +0.5): first bond 3.7 days, all 15 in ~24 days
