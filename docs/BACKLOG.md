@@ -21,8 +21,8 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 14. ~~Rewarded ads with SSV (flag off).~~ Built 2026-12-19: gold, double gift, blueprint token (docs/GAME_DESIGN.md). AdMob app + rewarded unit created by owner 2026-12-19 (ids in strings.xml, server config, client/.env.example; test builds keep Google's demo unit). Left (owner): AdMob payment info (apps stay unreviewed without it), SSV URL on the unit, GDPR message, rating G; release build with `VITE_ADMOB_REWARDED_UNIT`; then `ADS_ENABLED`. Data safety + privacy policy must list the advertising id.
 15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker). Release blockers found 2026-12-19:
     - ~~In-app Settings: delete account + Player ID~~ DONE 2026-12-19 (gear icon, two-tap confirm).
-    - Public web page for deletion requests; URL into Play Console. A Player ID alone is not proof of ownership: verify by Google sign-in, or by a code shown in the app's Settings. Guests who lost the app have no other data path; say so in the privacy policy.
-    - Privacy policy (in app + Console): account id / Google sub, gameplay data, cat names, retention, deletion, contact.
+    - ~~Public web page for deletion requests~~ DONE 2026-12-19: `/delete-account` on the API host (email request, no reinstall needed). URL into Play Console. A Player ID alone is not proof of ownership: verify by Google sign-in, or by a code shown in the app's Settings. Guests who lost the app have no other data path; say so in the privacy policy.
+    - ~~Privacy policy~~ DONE 2026-12-19: `/privacy` on the API host, linked from in-app Settings; contact email in config `porchlings.legal`. Move both pages to porchlings.com once bought. Was: account id / Google sub, gameplay data, cat names, retention, deletion, contact.
     - Data safety: User IDs, App interactions, Other user-generated content: collected, not shared; encrypted in transit; deletion supported.
     - Keep listing/art clearly 13+ (Play may review cozy games as child-directed).
 16. First closed-test build to Play internal/closed track; collect 12+ testers.

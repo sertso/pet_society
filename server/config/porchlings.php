@@ -207,4 +207,10 @@ return [
         'food_common' => 5,
         'bed_common' => 1, // the first cat's bed
     ],
+
+    // Public legal pages (/privacy, /delete-account). The contact email is shown publicly on both.
+    'legal' => [
+        'contact_email' => env('PORCHLINGS_CONTACT_EMAIL', 'tsotnelomidze@gmail.com'), // owner chose 2026-12-19
+        'policy_updated' => '2026-12-19',
+    ],
 ];
