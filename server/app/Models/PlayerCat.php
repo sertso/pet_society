@@ -11,7 +11,7 @@ class PlayerCat extends Model
 
     protected function casts(): array
     {
-        return ['bonding' => 'float', 'visits_count' => 'integer'];
+        return ['bonding' => 'float', 'visits_count' => 'integer', 'last_petted_at' => 'datetime'];
     }
 
     public function bed(): BelongsTo

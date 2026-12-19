@@ -9,6 +9,7 @@ import { ITEM, ITEM_PX_PER_UNIT, YARD, YARD_PX_PER_UNIT, project } from '../iso'
 import { rarityColor, rarityLabel } from '../rarity';
 import { freeTile, spotForTile } from '../toySpots';
 import { openShop } from '../shopDialog';
+import { openAlbum } from '../albumDialog';
 import { Pt, YardLayout, yardLayout } from '../yardLayout';
 import * as sfx from '../sfx';
 
@@ -56,6 +57,9 @@ export class YardScene extends Phaser.Scene {
   /** Which bed spot (index into layout.bedSpots) each bonded cat calls home. */
   private homeOf = new Map<string, number>();
   private bedImages: Phaser.GameObjects.Image[] = [];
+  /** Morning gift boxes by the residents' beds, keyed by cat. */
+  private giftImages = new Map<string, Phaser.GameObjects.Image>();
+  private claiming = false;
   private toys = new Map<number, { img: Phaser.GameObjects.Image; spot: Pt }>();
   private renaming = false;
   private askedNoRoom = new Set<number>();
@@ -66,11 +70,12 @@ export class YardScene extends Phaser.Scene {
   }
 
   preload() {
+    this.load.image('album_icon', 'assets/cats/thumbs/calico.webp');
     for (const v of VARIANTS) {
       this.load.image(`yard_${v}`, `assets/yard/yard_${v}.webp`);
       this.load.image(`front_${v}`, `assets/yard/front_${v}.webp`);
     }
-    for (const slug of [...FOODS, ...TOYS, ...BEDS, 'bowl_empty', 'pickup_coin']) this.load.image(slug, `assets/items/${slug}.png`);
+    for (const slug of [...FOODS, ...TOYS, ...BEDS, 'bowl_empty', 'pickup_coin', 'pickup_gift']) this.load.image(slug, `assets/items/${slug}.png`);
   }
 
   async create() {
@@ -128,6 +133,10 @@ export class YardScene extends Phaser.Scene {
         visitor: () => {
           const v = this.visitors.values().next().value;
           return v ? onPage({ x: v.actor.sprite.x, y: v.actor.sprite.y - 20 }) : null;
+        },
+        gift: () => {
+          const g = this.giftImages.values().next().value;
+          return g ? onPage(g) : null;
         },
         scrollTo: (x: number) => this.cameras.main.setScroll(x, 0),
         coin: () => {
@@ -211,6 +220,7 @@ export class YardScene extends Phaser.Scene {
     this.drawTray();
     this.drawToys();
     this.drawBeds();
+    this.drawGifts();
     // Serialise syncs so a slow atlas load never acts on older state.
     this.residentSync = this.residentSync.then(() => this.syncResidents()).catch(() => undefined);
     await this.residentSync;
@@ -274,6 +284,65 @@ export class YardScene extends Phaser.Scene {
 
   private addBed(slug: string, at: Pt) {
     return this.addItem(slug, at.x, at.y).setScale((PX / ITEM_PX_PER_UNIT) * 0.95).setDepth(this.toScreen(at.x, at.y).y - 30);
+  }
+
+  // ---------- morning gift (once a day each resident leaves a present by its bed)
+
+  private drawGifts() {
+    const waiting = (this.state.gifts_waiting ?? 0) > 0 && !this.claiming;
+    const bonded = this.state.cats.filter((c) => c.status === 'bonded').map((c) => c.cat);
+    for (const [slug, img] of this.giftImages) {
+      if (!waiting || !bonded.includes(slug)) {
+        img.destroy();
+        this.giftImages.delete(slug);
+      }
+    }
+    if (!waiting) return;
+    for (const slug of bonded) {
+      if (this.giftImages.has(slug)) continue;
+      const home = this.homeFor(slug);
+      const at = { x: home.x + 0.55, y: home.y - 0.45 };
+      const img = this.addItem('pickup_gift', at.x, at.y).setScale((PX / ITEM_PX_PER_UNIT) * 1.3);
+      img.setDepth(this.toScreen(at.x, at.y).y + 5);
+      this.tweens.add({ targets: img, y: img.y - 4, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.inOut' });
+      this.onTap(img, () => void this.claimGifts());
+      this.giftImages.set(slug, img);
+    }
+    if (this.giftImages.size && !this.visitors.size) this.hint.setText('Your cats left you presents!\nTap a gift box to open it.');
+  }
+
+  private async claimGifts() {
+    if (this.claiming) return;
+    this.claiming = true;
+    sfx.tap();
+    try {
+      const res = await this.api.claimGifts();
+      let total = 0;
+      for (const g of res.gifts) {
+        total += g.gold;
+        const img = this.giftImages.get(g.cat);
+        const x = img?.x ?? W / 2;
+        const y = img?.y ?? 300;
+        const label = g.food ? `+${g.gold} 🪙  +${g.food_count} food` : `+${g.gold} 🪙`;
+        this.floatText(x, y - 20, label, '#b7791f');
+      }
+      for (const img of this.giftImages.values()) img.destroy();
+      this.giftImages.clear();
+      sfx.chime();
+      sfx.coin();
+      this.hint.setText(`Gifts from your cats: +${total} gold!`);
+    } catch (e) {
+      this.hint.setText((e as Error).message);
+    } finally {
+      await this.refresh().catch(() => undefined);
+      this.claiming = false;
+      this.drawGifts();
+    }
+  }
+
+  private floatText(x: number, y: number, s: string, color: string) {
+    const t = this.text(x, y, s, 16).setColor(color).setDepth(4700).setStroke('#fff8ec', 4);
+    this.tweens.add({ targets: t, y: y - 50, alpha: { from: 1, to: 0 }, delay: 300, duration: 1800, ease: 'Sine.out', onComplete: () => t.destroy() });
   }
 
   private homeFor(slug: string): Pt {
@@ -443,6 +512,16 @@ export class YardScene extends Phaser.Scene {
     this.hearts(actor.sprite.x, actor.sprite.y - 40);
     sfx.purr(2.2);
     sfx.heart();
+    if (r) {
+      // Once a day petting a resident wins back a little bonding (server decides).
+      this.api.pet(slug).then((res) => {
+        if (res.gained > 0) {
+          this.floatText(actor.sprite.x, actor.sprite.y - 70, `+${res.gained} ♥`, '#d9576b');
+          const c = this.state.cats.find((x) => x.cat === slug);
+          if (c) c.bonding = res.bonding;
+        }
+      }).catch(() => undefined);
+    }
     if (r && !r.busy) {
       r.busy = true;
       r.timer?.remove();
@@ -527,16 +606,27 @@ export class YardScene extends Phaser.Scene {
   }
 
   private drawShopButton() {
+    return this.pillButton(W - 70, 'Shop', 'toy_yarn', 0.16, () => this.openShop());
+  }
+
+  private drawAlbumButton() {
+    return this.pillButton(70, 'Album', 'album_icon', 0.3, () => {
+      sfx.tap();
+      openAlbum(() => this.api.album());
+    });
+  }
+
+  private pillButton(x: number, text: string, iconKey: string, iconScale: number, onClick: () => void) {
     const g = this.add.graphics();
     g.fillStyle(0xc46f48, 1).fillRoundedRect(-52, -17, 104, 38, 19);
     g.fillStyle(0xf0a072, 1).fillRoundedRect(-52, -20, 104, 38, 19);
     g.fillStyle(0xffffff, 0.25).fillRoundedRect(-44, -17, 88, 12, 6);
-    const icon = this.add.image(-28, -2, 'toy_yarn').setScale(0.16);
-    const label = this.add.text(10, -1, 'Shop', { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
+    const icon = this.add.image(-30, -2, iconKey).setScale(iconScale);
+    const label = this.add.text(10, -1, text, { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
     label.setShadow(0, 1, '#a85a36', 2);
-    const btn = this.add.container(W - 70, 712, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
+    const btn = this.add.container(x, 712, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => this.tweens.add({ targets: btn, scale: 0.93, yoyo: true, duration: 80 }));
-    btn.on('pointerup', () => this.openShop());
+    btn.on('pointerup', onClick);
     return btn;
   }
 
@@ -572,7 +662,7 @@ export class YardScene extends Phaser.Scene {
       if (waiting && count > 0) btn.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.feed(slug));
       this.tray.add([btn, label]);
     });
-    this.tray.add(this.drawShopButton());
+    this.tray.add([this.drawAlbumButton(), this.drawShopButton()]);
     if (waiting && target) {
       const name = this.catName(target.visit.cat);
       const many = this.hungry().length > 1;

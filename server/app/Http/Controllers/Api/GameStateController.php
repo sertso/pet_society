@@ -8,6 +8,7 @@ use App\Models\Cat;
 use App\Models\Item;
 use App\Services\CatCare;
 use App\Services\Decay;
+use App\Services\MorningGift;
 use App\Services\VisitService;
 use App\Services\YardExpansion;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,7 @@ use Illuminate\Http\Request;
 
 class GameStateController extends Controller
 {
-    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion, CatCare $care): JsonResponse
+    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion, CatCare $care, MorningGift $gift): JsonResponse
     {
         $user = $request->user();
         $decayed = $decay->apply($user);
@@ -35,6 +36,8 @@ class GameStateController extends Controller
             'cats' => $user->playerCats()->with(['cat:id,slug', 'bed:id,slug'])->get()
                 ->map(fn ($pc) => ['cat' => $pc->cat->slug, 'bonding' => $pc->bonding, 'status' => $pc->status, 'name' => $pc->name, 'bed' => $pc->bed?->slug])->values(),
             'sitter_tokens' => (int) $user->sitter_tokens,
+            // Resident cats with a morning gift waiting (claim with POST /gifts/claim).
+            'gifts_waiting' => $gift->waiting($user),
             // Since the last open: missed days, tokens used, cats that left.
             'decay' => $decayed,
             // For the local "come back within 24 h" notification; null when nobody would leave.

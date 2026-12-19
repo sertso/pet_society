@@ -52,7 +52,7 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 - **Cat-sitter token:** earned once per 7 feeding days, max 2 held, never sold. Spent automatically to skip one missed day of decay.
 - **Leave warning:** when the app closes, schedule a local notification: "If you don't come back within 24 hours, <cat name> will leave." It names the first cat that would leave.
 - Decay is computed lazily on login from `last_fed_at`; no cron needed. Built 2026-12-19 (`App\Services\Decay`); `/state` returns `decay` (missed periods, tokens used, cats that left) and `leave_warning`.
-- *Open question:* bonded cats no longer visit, so lost bonding can't be won back while they stay. Proposal: feeding a bonded cat at its bed (or petting / morning gift) restores bonding up to 10.
+- **Winning bonding back** (built 2026-12-19): petting a resident (cat card, "Pet") restores `petting.bonding` (0.5) once per `petting.cooldown_hours` (20) per cat, up to 10. `POST /cats/{cat}/pet`.
 
 ## Beds
 - Every bonded cat needs its own bed. Bed tiers match rarities; a cat needs a bed of its tier or higher.
@@ -69,6 +69,7 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 
 ## Daily
 - **Morning gift:** each bonded cat leaves a small gift once per real day on first open (gold, a blueprint token, or rarely a cosmetic).
+  Built 2026-12-19: once per `morning_gift.cooldown_hours` (20) gift boxes appear by the residents' beds (`/state.gifts_waiting`); one tap opens all (`POST /gifts/claim`). Each cat gives gold by rarity and, 30% of the time, 2 food of its tier. Blueprint tokens and cosmetics come with those features.
 
 ## Blueprints and mini-games
 1. Pick an item from the blueprint list (e.g. a hat).
@@ -79,6 +80,7 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 
 ## Album
 Every cat ever seen: picture, rarity, bonding, visit count. Unseen cats show as silhouettes with hints.
+Built 2026-12-19: `GET /album`, "Album" button in the tray. Seen = any visit (fed or not) or a player_cats row. Unseen cats show a silhouette, rarity and "Loves the <favorite toy>". Thumbnails: `client/scripts/make-thumbs.py`.
 
 ## Economy
 | Currency | Earned by | Spent on |

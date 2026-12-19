@@ -123,6 +123,21 @@ return [
         'right' => ['gold' => 600, 'bowls' => 0, 'bed_room' => 4],
     ],
 
+    // Morning gift: once per cooldown each resident cat leaves gold (by rarity) and sometimes
+    // a little food of its own tier. Shown as gift boxes by the beds on the first open of the day.
+    'morning_gift' => [
+        'cooldown_hours' => 20,
+        'gold' => ['common' => [2, 4], 'uncommon' => [4, 7], 'rare' => [6, 10], 'epic' => [10, 16], 'legendary' => [15, 25]],
+        'food_chance' => 0.3,
+        'food_count' => 2,
+    ],
+
+    // Petting a resident cat restores a little bonding, once per cooldown per cat (lost bonding can be won back).
+    'petting' => [
+        'bonding' => 0.5,
+        'cooldown_hours' => 20,
+    ],
+
     'wallet' => [
         'starting_gold' => 50,
     ],

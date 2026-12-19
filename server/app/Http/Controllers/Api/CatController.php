@@ -17,6 +17,11 @@ class CatController extends Controller
         return response()->json($care->release($request->user(), $cat, $data['for'] ?? null));
     }
 
+    public function pet(Request $request, string $cat, CatCare $care): JsonResponse
+    {
+        return response()->json($care->pet($request->user(), $cat));
+    }
+
     public function update(Request $request, string $cat, CatCare $care): JsonResponse
     {
         $data = $request->validate([

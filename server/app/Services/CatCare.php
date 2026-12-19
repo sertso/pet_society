@@ -76,6 +76,28 @@ class CatCare
         });
     }
 
+    /**
+     * Petting a resident restores a little bonding, once per cooldown (config petting).
+     *
+     * @return array{cat: string, bonding: float, gained: float}
+     */
+    public function pet(User $user, string $catSlug): array
+    {
+        return DB::transaction(function () use ($user, $catSlug) {
+            User::whereKey($user->id)->lockForUpdate()->first(); // lock order: user, then player_cats
+            $pc = PlayerCat::whereKey($this->bonded($user, $catSlug)->id)->lockForUpdate()->first();
+            $cfg = config('porchlings.petting');
+            $gained = 0.0;
+            if (! $pc->last_petted_at || $pc->last_petted_at->diffInHours(now()) >= (int) $cfg['cooldown_hours']) {
+                $max = (float) config('porchlings.bonding.max');
+                $gained = max(0.0, min($max, $pc->bonding + (float) $cfg['bonding']) - $pc->bonding);
+                $pc->forceFill(['bonding' => $pc->bonding + $gained, 'last_petted_at' => now()])->save();
+            }
+
+            return ['cat' => $catSlug, 'bonding' => (float) $pc->bonding, 'gained' => $gained];
+        });
+    }
+
     public function bonded(User $user, string $catSlug): PlayerCat
     {
         $cat = Cat::where('slug', $catSlug)->first();

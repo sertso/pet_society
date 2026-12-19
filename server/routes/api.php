@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\AlbumController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatController;
 use App\Http\Controllers\Api\GameStateController;
+use App\Http\Controllers\Api\GiftController;
 use App\Http\Controllers\Api\ShopController;
 use App\Http\Controllers\Api\YardController;
 use Illuminate\Support\Facades\Route;
@@ -29,5 +31,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/shop/buy', [ShopController::class, 'buy']);
         Route::patch('/cats/{cat}', [CatController::class, 'update']);
         Route::post('/cats/{cat}/release', [CatController::class, 'release']);
+        Route::post('/cats/{cat}/pet', [CatController::class, 'pet']);
+        Route::post('/gifts/claim', [GiftController::class, 'claim']);
+        Route::get('/album', [AlbumController::class, 'show']);
     });
 });

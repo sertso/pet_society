@@ -30,6 +30,7 @@ class User extends Authenticatable
             'yard_right' => 'boolean',
             'decay_applied_until' => 'datetime',
             'feeding_day_counted_at' => 'datetime',
+            'last_gift_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

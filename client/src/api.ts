@@ -27,6 +27,20 @@ export type Visit = {
   gold_left: number | null;
 };
 
+export type Gift = { cat: string; gold: number; food: string | null; food_count: number };
+
+export type AlbumCat = {
+  cat: string;
+  rarity: string;
+  seen: boolean;
+  name: string | null;
+  visits: number;
+  bonding: number;
+  status: 'visitor' | 'bonded' | 'left' | null;
+  favorite: string | null;
+  favorite_name: string | null;
+};
+
 export type GameState = {
   player: { id: number; google_linked: boolean };
   wallet: { gold: number; paid: number };
@@ -34,6 +48,8 @@ export type GameState = {
   yard: { id: number; item: string; x: number; y: number }[];
   cats: { cat: string; bonding: number; status: 'visitor' | 'bonded' | 'left'; name: string | null; bed: string | null }[];
   sitter_tokens: number;
+  /** Resident cats with a morning gift waiting. */
+  gifts_waiting?: number;
   decay: { periods: number; sitter_used: number; left: string[] };
   leave_warning: { cat: string; name: string } | null;
   visit: Visit | null;
@@ -89,6 +105,13 @@ export class Api {
   release(cat: string, forCat?: string) {
     return this.request<{ released: string; moved_in: string | null }>('POST', `/cats/${encodeURIComponent(cat)}/release`, forCat ? { for: forCat } : {});
   }
+  pet(cat: string) {
+    return this.request<{ cat: string; bonding: number; gained: number }>('POST', `/cats/${encodeURIComponent(cat)}/pet`, {});
+  }
+  claimGifts() {
+    return this.request<{ gifts: Gift[]; gold: number }>('POST', '/gifts/claim', {});
+  }
+  album() { return this.request<{ cats: AlbumCat[]; seen: number; total: number }>('GET', '/album'); }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
   private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
