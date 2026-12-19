@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // Google sign-in: OAuth client ids (web + Android) that may appear as the ID token audience.
+    'google' => [
+        'client_ids' => array_values(array_filter(explode(',', (string) env('GOOGLE_CLIENT_IDS', '')))),
+        'certs_url' => 'https://www.googleapis.com/oauth2/v3/certs',
+    ],
+
 ];

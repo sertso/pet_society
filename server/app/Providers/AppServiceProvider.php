@@ -12,6 +12,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(\App\Support\RandomSource::class, \App\Support\SecureRandom::class);
+        $this->app->bind(\App\Support\Auth\GoogleTokenVerifier::class, \App\Support\Auth\GoogleJwksVerifier::class);
     }
 
     /**
