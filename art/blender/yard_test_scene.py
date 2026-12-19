@@ -4,7 +4,8 @@ from mathutils import Vector
 OUT = sys.argv[sys.argv.index('--out')+1] if '--out' in sys.argv else 'out.png'
 SAMPLES = int(sys.argv[sys.argv.index('--samples')+1]) if '--samples' in sys.argv else 48
 CLOSE = '--close' in sys.argv
-EMPTY = '--empty' in sys.argv  # yard background for the game: no cats, bowl, toys or coins
+FRONT = '--front' in sys.argv  # only the front fences + gate (drawn over cats in the game)
+EMPTY = '--empty' in sys.argv or FRONT  # yard background for the game: no cats, bowl, toys or coins
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -289,6 +290,13 @@ sc.render.resolution_x = 1200 if not CLOSE else 900
 sc.render.resolution_y = 1200 if not CLOSE else 900
 sc.view_settings.view_transform = 'AgX'
 sc.view_settings.look = 'AgX - Medium High Contrast'
+if FRONT:
+    # Everything except the front fences/gate becomes a holdout: transparent, but still hides
+    # whatever it covers, so the overlay lines up pixel for pixel with the background render.
+    keep = ('post', 'rail', 'gatepost', 'gatecap', 'arch', 'gslat', 'gbar')
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and not o.name.split('.')[0] in keep:
+            o.is_holdout = True
 sc.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
 print('WROTE', OUT)

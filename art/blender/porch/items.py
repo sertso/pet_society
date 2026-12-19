@@ -59,6 +59,10 @@ def _bowl(color='#e5735f'):
     lib.cyl('in', (0, 0, 0.16), 0.24, 0.04, m('bowlin', '#7a4a2e', 0.8), 0.01)
 
 
+def bowl_empty():  # the yard bowl before food is poured in
+    _bowl()
+
+
 def food_common():
     _bowl(); random.seed(1)
     for _ in range(12):
@@ -223,4 +227,4 @@ def pickup_sitter_token():
         lib.sphere('pad', (dx * 0.7 + 0.02, -dx * 0.7 - 0.02, 0.13 + dz), (r, r, r), pink)
 
 
-ITEMS = {k: v for k, v in globals().items() if k.split('_')[0] in ('bed', 'food', 'toy', 'decor', 'pickup') and callable(v)}
+ITEMS = {k: v for k, v in globals().items() if k.split('_')[0] in ('bed', 'bowl', 'food', 'toy', 'decor', 'pickup') and callable(v)}

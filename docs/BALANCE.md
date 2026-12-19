@@ -18,7 +18,7 @@ Override any config value with `--set`, e.g. `--set=bonding.first_bond_multiplie
 | First Rare seen | 0.4 | 0.2 |
 | First Epic seen | 0.8 | 0.3 |
 | First Legendary seen | 2.0 (p90 6.6) | 0.7 |
-| First bonded cat | 1.7 | 0.6 |
+| First bonded cat | 2.2 (was 1.7 with bonding_k 0.5) | 0.6 |
 | All 15 cats bonded | 12.4 | 4.1 |
 | Last toy (Scratching post) bought | 11.9 (90% reach it before content ends) | 4.0 (90%) |
 
@@ -35,6 +35,13 @@ are bonded there are no visits, so nothing earns or spends: the post-content eco
    but steady earner; the real gold sinks are toys and beds. No inflation in the first weeks.
 3. **First Legendary in ~2 days** for a casual player. Owner asked to raise Legendary, so this
    looks intended, but it also means the rarest cat is not a long-term goal.
+
+## Cat pick inside a rarity (2026-12-19)
+
+`cat_pick.bonding_k` lowered 0.5 -> 0.2 after the owner's first phone test: the first fed common
+(Biscuit) kept coming back because its bonding raised its weight (`1 + k * bonding`). With 0.2 a
+cat at bonding 6 is 2.2x as likely as a new one instead of 4x. Cost: first bond 1.7 -> 2.2 days
+casual; all 15 still ~12.4 days.
 
 ## Levers (owner decision 2026-12-19: keep the current pace; revisit only with tester data)
 

@@ -5,6 +5,9 @@ import { askName } from '../nameDialog';
 import { openSettings } from '../settingsDialog';
 import { LeaveWarning } from '../leaveWarning';
 import { ITEM, ITEM_PX_PER_UNIT, YARD, YARD_PX_PER_UNIT, project } from '../iso';
+import { rarityColor, rarityLabel } from '../rarity';
+import { freeTile, spotForTile } from '../toySpots';
+import { openShop } from '../shopDialog';
 
 const W = 390;
 const H = 844;
@@ -16,8 +19,20 @@ const BOWL = { x: -0.3, y: -0.9 };
 const EAT_SPOT = { x: -0.3, y: -0.32 };
 const GATE_PATH = [{ x: 3.7, y: -0.6 }, { x: 2.85, y: -0.6 }, { x: 0.7, y: -0.5 }, EAT_SPOT];
 // Where cats that live in the yard rest (world units, see art/blender/yard_test_scene.py).
-const RESIDENT_SPOTS = [{ x: -1.4, y: 1.3 }, { x: 0.6, y: 1.6 }, { x: -2.2, y: -0.6 }, { x: 1.6, y: 0.4 }, { x: -1.2, y: -1.9 }, { x: 2.2, y: -1.8 }];
+const RESIDENT_SPOTS = [{ x: -1.4, y: 1.3 }, { x: 0.6, y: 1.6 }, { x: -2.2, y: -0.6 }, { x: 1.6, y: 0.4 }, { x: -1.2, y: -1.9 }, { x: 1.3, y: -2.0 }];
 const FOODS = ['food_common', 'food_uncommon', 'food_rare', 'food_epic', 'food_legendary'];
+const TOYS = ['toy_yarn', 'toy_mouse', 'toy_bell_ball', 'toy_box', 'toy_feather', 'toy_scratch_post'];
+// The front fences + gate (assets/yard/front.webp) are drawn over everything inside the yard.
+const FRONT_DEPTH = 2000;
+// Cats past this x stand outside the gate, in front of the fence.
+const OUTSIDE_X = 3.0;
+const catDepth = (wx: number, _wy: number, sy: number) => (wx >= OUTSIDE_X ? FRONT_DEPTH + 10 + sy : sy);
+// Name tags sit this far above a cat's feet (screen px).
+const TAG_LIFT = 58;
+// Resident idle actions: [animation, weight]. 'walk' moves to another free resting spot.
+const IDLE_ACTIONS: [string, number][] = [['sleep', 4], ['sit_idle', 2], ['wash_paw', 2], ['stretch', 1], ['look_around', 1], ['purr', 1], ['walk', 3]];
+
+type Resident = { actor: CatActor; label: Phaser.GameObjects.Text; spot: { x: number; y: number }; timer: Phaser.Time.TimerEvent | null; busy: boolean };
 const TICK_MS = 8000;
 
 export class YardScene extends Phaser.Scene {
@@ -32,7 +47,10 @@ export class YardScene extends Phaser.Scene {
   private tray!: Phaser.GameObjects.Container;
   private hint!: Phaser.GameObjects.Text;
   private coin: Phaser.GameObjects.Image | null = null;
-  private residents = new Map<string, { actor: CatActor; label: Phaser.GameObjects.Text }>();
+  private residents = new Map<string, Resident>();
+  private bowl!: Phaser.GameObjects.Image;
+  private badge: Phaser.GameObjects.Text | null = null;
+  private toys = new Map<number, Phaser.GameObjects.Image>();
   private residentSync: Promise<void> = Promise.resolve();
   private renaming = false;
   private leaveWarning = new LeaveWarning();
@@ -43,12 +61,14 @@ export class YardScene extends Phaser.Scene {
 
   preload() {
     this.load.image('yard', 'assets/yard/yard.webp');
-    for (const slug of [...FOODS, 'pickup_coin']) this.load.image(slug, `assets/items/${slug}.png`);
+    this.load.image('yard_front', 'assets/yard/front.webp');
+    for (const slug of [...FOODS, ...TOYS, 'bowl_empty', 'pickup_coin']) this.load.image(slug, `assets/items/${slug}.png`);
   }
 
   async create() {
     this.add.image(BG_CENTER.x, BG_CENTER.y, 'yard').setScale(BG_SCALE).setDepth(-1000);
-    this.addItem('food_common', BOWL.x, BOWL.y);
+    this.add.image(BG_CENTER.x, BG_CENTER.y, 'yard_front').setScale(BG_SCALE).setDepth(FRONT_DEPTH);
+    this.bowl = this.addItem('bowl_empty', BOWL.x, BOWL.y);
 
     this.add.rectangle(W / 2, 34, W - 24, 44, 0xfff8ec, 0.92).setStrokeStyle(2, 0xe0c9a6).setDepth(5000);
     this.add.image(34, 24, 'pickup_coin').setScale(0.7).setDepth(5001);
@@ -86,10 +106,7 @@ export class YardScene extends Phaser.Scene {
       };
     }
     this.events.once('shutdown', () => {
-      for (const r of this.residents.values()) {
-        r.actor.destroy();
-        r.label.destroy();
-      }
+      for (const r of this.residents.values()) this.dropResident(r);
       this.residents.clear();
     });
 
@@ -132,6 +149,7 @@ export class YardScene extends Phaser.Scene {
     this.leaveWarning.update(this.state.leave_warning);
     if (this.state.cats.some((c) => c.status === 'bonded')) void this.leaveWarning.askOnce();
     this.drawTray();
+    this.drawToys();
     // Serialise syncs so a slow atlas load never acts on older state.
     this.residentSync = this.residentSync.then(() => this.syncResidents()).catch(() => undefined);
     await this.residentSync;
@@ -147,8 +165,7 @@ export class YardScene extends Phaser.Scene {
     const bonded = this.state.cats.filter((c) => c.status === 'bonded').map((c) => c.cat);
     for (const [slug, r] of this.residents) {
       if (!bonded.includes(slug)) {
-        r.actor.destroy();
-        r.label.destroy();
+        this.dropResident(r);
         this.residents.delete(slug);
       }
     }
@@ -166,15 +183,129 @@ export class YardScene extends Phaser.Scene {
       }
       if (!this.sys.isActive() || this.residents.has(slug)) continue;
       if (!this.state.cats.some((c) => c.cat === slug && c.status === 'bonded')) continue; // left meanwhile
-      const used = new Set([...this.residents.values()].map((r) => r.actor.wx + ',' + r.actor.wy));
-      const spot = RESIDENT_SPOTS.find((s) => !used.has(s.x + ',' + s.y)) ?? RESIDENT_SPOTS[this.residents.size % RESIDENT_SPOTS.length];
+      const spot = this.freeSpot() ?? RESIDENT_SPOTS[this.residents.size % RESIDENT_SPOTS.length];
       const actor = new CatActor(this, slug, meta, this.toScreen, YARD_PX_PER_UNIT * BG_SCALE, spot.x, spot.y);
+      actor.depthOf = catDepth;
       actor.play('sleep', 'S');
-      const p = this.toScreen(spot.x, spot.y);
-      const label = this.text(p.x, p.y + 12, this.catName(slug), 13).setDepth(4500).setBackgroundColor('#fff8ecd0').setPadding(5, 2, 5, 2);
+      const label = this.text(0, 0, this.catName(slug), 13).setDepth(4500).setBackgroundColor('#fff8ecd0').setPadding(5, 2, 5, 2);
+      actor.onMove = () => label.setPosition(actor.sprite.x, actor.sprite.y - TAG_LIFT);
+      actor.layout();
       actor.sprite.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
       label.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
-      this.residents.set(slug, { actor, label });
+      const r: Resident = { actor, label, spot, timer: null, busy: false };
+      this.residents.set(slug, r);
+      this.scheduleIdle(r);
+    }
+  }
+
+  private dropResident(r: Resident) {
+    r.timer?.remove();
+    r.timer = null;
+    r.actor.destroy();
+    r.label.destroy();
+  }
+
+  private freeSpot(except?: Resident) {
+    const used = [...this.residents.values()].filter((r) => r !== except).map((r) => r.spot);
+    const free = RESIDENT_SPOTS.filter((s) => !used.includes(s));
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  }
+
+  /** Residents live their own life: nap, wash, stretch, stroll to another spot. */
+  private scheduleIdle(r: Resident, delay = Phaser.Math.Between(6000, 14000)) {
+    r.timer = this.time.delayedCall(delay, () => void this.idle(r));
+  }
+
+  private async idle(r: Resident) {
+    r.timer = null;
+    if (!r.actor.sprite.active || r.busy) return;
+    r.busy = true;
+    const total = IDLE_ACTIONS.reduce((n, [, w]) => n + w, 0);
+    let roll = Math.random() * total;
+    const action = IDLE_ACTIONS.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'sleep';
+    let next = Phaser.Math.Between(6000, 14000);
+    try {
+      if (action === 'walk') {
+        const to = this.freeSpot(r);
+        if (to) {
+          r.spot = to; // reserve it before walking
+          await r.actor.walk([to], 0.45, 'walk_lazy');
+        }
+        r.actor.play('sit_idle', 'S');
+      } else if (action === 'sleep') {
+        await r.actor.once('lie_down', 'S');
+        r.actor.play('sleep', 'S');
+        next = Phaser.Math.Between(15000, 30000);
+      } else if (action === 'stretch' || action === 'look_around') {
+        await r.actor.once(action, 'S');
+        r.actor.play('sit_idle', 'S');
+      } else {
+        r.actor.play(action, 'S');
+      }
+    } finally {
+      r.busy = false;
+    }
+    if (r.actor.sprite.active) this.scheduleIdle(r, next);
+  }
+
+  /** Toys placed in the yard (they raise the odds of rarer visitors on the server). */
+  private drawToys() {
+    const slots = this.state.yard.filter((y) => TOYS.includes(y.item));
+    for (const [id, img] of this.toys) {
+      if (!slots.some((s) => s.id === id)) {
+        img.destroy();
+        this.toys.delete(id);
+      }
+    }
+    for (const slot of slots) {
+      if (this.toys.has(slot.id)) continue;
+      const spot = spotForTile(slot);
+      if (spot) this.toys.set(slot.id, this.addItem(slot.item, spot.x, spot.y).setScale(((YARD_PX_PER_UNIT * BG_SCALE) / ITEM_PX_PER_UNIT) * 0.8));
+    }
+  }
+
+  private openShop() {
+    openShop({
+      state: () => this.state,
+      onBuy: async (slug, quantity) => {
+        try {
+          if (TOYS.includes(slug)) {
+            const tile = freeTile(this.state.yard.filter((y) => TOYS.includes(y.item)));
+            if (!tile) return 'The yard has no room for another toy.';
+            await this.api.buy(slug, 1);
+            await this.api.place(slug, tile.x, tile.y);
+          } else {
+            await this.api.buy(slug, quantity);
+          }
+          await this.refresh();
+          return null;
+        } catch (e) {
+          await this.refresh().catch(() => undefined);
+          return (e as Error).message;
+        }
+      },
+    });
+  }
+
+  private setBowl(food: string | null) {
+    this.bowl.setTexture(food ?? 'bowl_empty');
+  }
+
+  /** Name + rarity tag above the visitor, coloured by rarity. */
+  private showBadge(visit: Visit, name: string) {
+    this.badge?.destroy();
+    const cat = this.cat;
+    if (!cat) return;
+    const badge = this.text(0, 0, `${name} · ${rarityLabel(visit.rarity)}`, 13)
+      .setColor('#ffffff')
+      .setBackgroundColor(rarityColor(visit.rarity))
+      .setPadding(6, 3, 6, 3)
+      .setDepth(4600);
+    this.badge = badge;
+    cat.onMove = () => badge.setPosition(cat.sprite.x, cat.sprite.y - TAG_LIFT);
+    cat.layout();
+    if (visit.rarity !== 'common') {
+      this.tweens.add({ targets: badge, scale: 1.15, yoyo: true, repeat: 2, duration: 260, ease: 'Sine.inOut' });
     }
   }
 
@@ -217,9 +348,11 @@ export class YardScene extends Phaser.Scene {
       }
       this.tray.add([btn, label]);
     });
-    const buy = this.text(W - 70, 700, '+ Kibble  1g', 14).setInteractive({ useHandCursor: true });
-    buy.on('pointerdown', () => void this.buy('food_common'));
-    this.tray.add(buy);
+    const shop = this.text(W - 62, 712, '🛒 Shop', 15).setBackgroundColor('#e8956b').setColor('#ffffff').setPadding(10, 4, 10, 4)
+      .setInteractive({ useHandCursor: true });
+    shop.on('pointerdown', () => this.openShop());
+    this.tray.add(shop);
+    if (waiting && owned.every((o) => o.count === 0)) this.hint.setText('Out of food!\nBuy more in the Shop.');
   }
 
   private async tick() {
@@ -254,7 +387,9 @@ export class YardScene extends Phaser.Scene {
     }
     const start = atBowl ? EAT_SPOT : GATE_PATH[0];
     this.cat = new CatActor(this, visit.cat, meta, this.toScreen, YARD_PX_PER_UNIT * BG_SCALE, start.x, start.y);
+    this.cat.depthOf = catDepth;
     const name = this.state.catalog.cats.find((c) => c.slug === visit.cat)?.name ?? visit.cat;
+    this.showBadge(visit, name);
     if (!atBowl) {
       this.hint.setText(`${name} is coming!`);
       await this.cat.walk(GATE_PATH.slice(1, 2));
@@ -267,7 +402,7 @@ export class YardScene extends Phaser.Scene {
       this.dropCoin();
     } else {
       this.cat.play('sit_idle', 'S');
-      this.hint.setText(`${name} (${visit.rarity}) is hungry.\nPick a food below.`);
+      this.hint.setText(`${name} is hungry.\nPick a food below.`);
     }
     this.drawTray();
   }
@@ -281,6 +416,7 @@ export class YardScene extends Phaser.Scene {
       const { visit } = await this.api.feed(this.visit.id, food);
       this.visit = visit;
       fed = true;
+      this.setBowl(food);
       await this.refresh();
       this.cat.play('eat', 'S');
       this.hint.setText('Nom nom…');
@@ -292,6 +428,12 @@ export class YardScene extends Phaser.Scene {
       this.hint.setText(change > 0 ? `Bonding +${change}! Tap the coin.` : change < 0 ? 'It did not like that food… Tap the coin.' : 'Tap the coin.');
     } catch (e) {
       this.hint.setText((e as Error).message);
+      if (!fed && e instanceof ApiError && e.code === 'visit_not_waiting') {
+        // Waited too long on the server: walk away instead of standing at the bowl.
+        this.busy = false;
+        await this.leave();
+        return;
+      }
     } finally {
       if (fed) this.dropCoin();
       this.busy = false;
@@ -339,8 +481,11 @@ export class YardScene extends Phaser.Scene {
     this.busy = true;
     this.hint.setText('Bye!');
     const cat = this.cat;
+    this.setBowl(null);
     await cat.walk([...GATE_PATH].reverse().slice(1));
     cat.destroy();
+    this.badge?.destroy();
+    this.badge = null;
     this.cat = null;
     this.visit = null;
     this.busy = false;
@@ -348,14 +493,6 @@ export class YardScene extends Phaser.Scene {
     await this.refresh();
   }
 
-  private async buy(item: string) {
-    try {
-      await this.api.buy(item);
-      await this.refresh();
-    } catch (e) {
-      this.hint.setText((e as Error).message);
-    }
-  }
 }
 
 export const GAME_SIZE = { width: W, height: H };

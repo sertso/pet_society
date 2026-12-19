@@ -14,7 +14,7 @@ return [
 
     // w_c = (1 + k * bonding) * (1 + fav_c)
     'cat_pick' => [
-        'bonding_k' => 0.5,
+        'bonding_k' => 0.2, // owner test 2026-12-19: 0.5 made one common cat come again and again
         'favorite_toy_bonus' => 1.0,
     ],
 

@@ -35,6 +35,10 @@ export class CatActor {
   sprite: Phaser.GameObjects.Sprite;
   wx: number;
   wy: number;
+  /** Draw order for a world position (the yard puts cats outside the gate above the front fence). */
+  depthOf: (wx: number, wy: number, screenY: number) => number = (_x, _y, sy) => sy;
+  /** Called after every move, e.g. to keep a name tag above the cat. */
+  onMove: (() => void) | null = null;
 
   constructor(
     private scene: Phaser.Scene,
@@ -95,12 +99,19 @@ export class CatActor {
             this.wx = from.x + dx * t;
             this.wy = from.y + dy * t;
             const p = this.toScreen(this.wx, this.wy);
-            this.sprite.setPosition(p.x, p.y).setDepth(p.y);
+            this.sprite.setPosition(p.x, p.y).setDepth(this.depthOf(this.wx, this.wy, p.y));
+            this.onMove?.();
           },
           onComplete: () => resolve(),
         });
       });
     }
+  }
+
+  /** Re-apply depth after depthOf changed. */
+  layout() {
+    this.sprite.setDepth(this.depthOf(this.wx, this.wy, this.sprite.y));
+    this.onMove?.();
   }
 
   destroy() {

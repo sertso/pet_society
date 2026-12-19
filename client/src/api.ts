@@ -81,6 +81,7 @@ export class Api {
   updateCat(cat: string, changes: { name?: string; bed?: string | null }) {
     return this.request<{ cat: string; name: string | null; bed: string | null; bonding: number }>('PATCH', `/cats/${encodeURIComponent(cat)}`, changes);
   }
+  place(item: string, x: number, y: number) { return this.request<{ slot_id: number }>('POST', '/yard/place', { item, x, y }); }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
   private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
