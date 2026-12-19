@@ -131,7 +131,7 @@ export function openNoRoom(opts: {
   title.textContent = `${opts.name} wants to live here!`;
   const text = document.createElement('small');
   text.textContent = opts.hasBedRoom
-    ? `There is no free bed. Buy a bed in the Shop before you collect the coin, or ${opts.name} loses 1 ♥ and goes home.`
+    ? `There is no free bed spot. Open one in the Shop (Yard) before you collect the coin, or ${opts.name} loses 1 ♥ and goes home.`
     : `Every bed is taken. Let one of your cats go to make room, or ${opts.name} loses 1 ♥ and goes home.`;
   box.append(title, text);
   const list = document.createElement('div');

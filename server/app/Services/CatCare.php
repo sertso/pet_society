@@ -173,7 +173,12 @@ class CatCare
     /** Puts a bed from the inventory under the cat; the old bed goes back to the inventory. */
     public function setBed(User $user, string $catSlug, ?string $bedSlug): PlayerCat
     {
+        if ($bedSlug === null) {
+            throw new GameRuleException('not_a_bed', 'A cat that lives here always has a bed.');
+        }
+
         return DB::transaction(function () use ($user, $catSlug, $bedSlug) {
+            User::whereKey($user->id)->lockForUpdate()->first(); // lock order: user, then player_cats
             $pc = PlayerCat::whereKey($this->bonded($user, $catSlug)->id)->lockForUpdate()->first();
             if ($pc->status !== 'bonded') { // left between the read and the lock
                 throw new GameRuleException('cat_not_bonded', 'Only cats that live in your yard can be given a bed.');

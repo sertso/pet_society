@@ -7,6 +7,8 @@ export type ShopActions = {
   onBuy: (slug: string, quantity: number) => Promise<string | null>;
   /** Open a side of the yard. Resolves with an error message or null. */
   onExpand: (side: 'left' | 'right') => Promise<string | null>;
+  /** Open one more bed spot (comes with a Cozy box). Resolves with an error message or null. */
+  onSpot: () => Promise<string | null>;
 };
 
 type Tab = 'food' | 'toy' | 'clothes' | 'accessory' | 'yard';
@@ -19,7 +21,7 @@ const TABS: [Tab, string, string][] = [
 ];
 let lastTab: Tab = 'food';
 
-export function openShop({ state, onBuy, onExpand }: ShopActions): void {
+export function openShop({ state, onBuy, onExpand, onSpot }: ShopActions): void {
   if (document.querySelector('.name-dialog')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog shop';
@@ -130,17 +132,21 @@ export function openShop({ state, onBuy, onExpand }: ShopActions): void {
         grid.append(card(null, side === 'left' ? '🥣' : '🛏️', name, sub, open ? '✓ Open' : `${price} 🪙`, open || s.wallet.gold < price,
           () => void act(() => onExpand(side))));
       }
-      const full = s.expansion.beds >= s.expansion.bed_room;
+      const e = s.expansion;
+      const full = e.bed_spots >= e.bed_room;
       const note = document.createElement('p');
       note.className = 'shop-soon';
       note.style.padding = '8px 6px';
       note.style.fontSize = '14px';
-      note.textContent = `Beds: ${s.expansion.beds} of ${s.expansion.bed_room}. One bed = one cat that lives here.`;
+      note.textContent = `Bed spots: ${e.bed_spots} of ${e.bed_room}. One spot = one cat that lives here.`;
       grid.append(note);
+      grid.append(card('assets/items/bed_common.png', '', 'New bed spot', full ? 'No room: open the right side' : 'Comes with a Cozy box',
+        `${e.spot_price} 🪙`, full || s.wallet.gold < e.spot_price, () => void act(onSpot)));
       for (const item of s.catalog.items.filter((i) => i.type === 'bed' && i.gold_price !== null)) {
         const price = item.gold_price ?? 0;
-        grid.append(card(`assets/items/${item.slug}.png`, '', item.name, full ? 'No room for another bed' : `You have ${owned(item.slug)}`,
-          `${price} 🪙`, full || s.wallet.gold < price, () => void act(() => onBuy(item.slug, 1))));
+        const have = owned(item.slug);
+        grid.append(card(`assets/items/${item.slug}.png`, '', item.name, have ? `You have ${have} free · Dress up → Bed` : 'Swap it in: Dress up → Bed',
+          `${price} 🪙`, s.wallet.gold < price, () => void act(() => onBuy(item.slug, 1))));
       }
     } else {
       // Dress-up: Clothes = neck items, Accessories = head items. Put them on from a cat's card.

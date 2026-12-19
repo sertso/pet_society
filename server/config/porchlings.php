@@ -132,6 +132,9 @@ return [
     ],
 
     // Yard expansion (gold; paid currency stays off until billing is approved). Never changes odds.
+    // A new bed spot: room for one more resident, comes with this bed. Up to the yard's bed room.
+    'bed_spot' => ['gold' => 50, 'bed' => 'bed_common'],
+
     'expansion' => [
         'left' => ['gold' => 400, 'bowls' => 1, 'bed_room' => 0],
         'right' => ['gold' => 600, 'bowls' => 0, 'bed_room' => 4],

@@ -57,6 +57,7 @@ it('lets a cat move in only when it has a bed and the bed fits in the yard', fun
         PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $cat->id, 'status' => 'bonded', 'bonding' => 10, 'visits_count' => 10]);
     }
     app(App\Services\Inventory::class)->add($this->user, $bed, 3); // 1 starter + 3 = 4 beds, all used
+    $this->user->forceFill(['bed_spots' => 4])->save();
     $seventh = $cats[6];
     PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $seventh->id, 'status' => 'visitor', 'bonding' => 9.5, 'visits_count' => 9]);
     $food = 'food_'.$seventh->rarity;
@@ -72,14 +73,15 @@ it('lets a cat move in only when it has a bed and the bed fits in the yard', fun
     $feed();
     expect($pc()->status)->toBe('visitor')->and($pc()->bonding)->toEqual(10.0);
 
-    // Yard full of beds: no 5th bed until the right side is open; then buy one and it moves in.
-    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common'])->assertStatus(422)->assertJsonPath('error', 'no_bed_room');
+    // Yard full: no 5th bed spot until the right side is open. A bought bed alone opens no spot.
+    ($this->api)()->postJson('/api/v1/yard/spot')->assertStatus(422)->assertJsonPath('error', 'no_bed_room');
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_uncommon'])->assertOk();
     ($this->api)()->postJson('/api/v1/yard/expand', ['side' => 'right'])->assertOk();
     $feed();
-    expect($pc()->status)->toBe('visitor'); // room, but no bed yet
-    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common'])->assertOk();
+    expect($pc()->status)->toBe('visitor'); // room in the yard, but no spot opened yet
+    ($this->api)()->postJson('/api/v1/yard/spot')->assertOk()->assertJsonPath('expansion.bed_spots', 5);
     $feed();
-    expect($pc()->status)->toBe('bonded')->and($pc()->bed_item_id)->toBe($bed->id);
+    expect($pc()->status)->toBe('bonded')->and($pc()->bed_item_id)->not->toBeNull();
 });
 
 it('lets the player release a resident so a waiting cat moves in, or costs the waiting cat 1 bonding', function () {
@@ -114,12 +116,18 @@ it('lets the player release a resident so a waiting cat moves in, or costs the w
     expect($pc($a)->status)->toBe('bonded'); // rolled back
 });
 
-it('refuses a pack of beds that would not fit and returns the bed of a released cat to the inventory', function () {
-    // Starter bed + 3 = 4 = base room; 4 more would overflow.
-    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common', 'quantity' => 4])
-        ->assertStatus(422)->assertJsonPath('error', 'no_bed_room');
-    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common', 'quantity' => 3])->assertOk();
-    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 4);
+it('keeps extra beds in the inventory, opens bed spots with a box, and returns a released cat\'s bed', function () {
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'bed_common', 'quantity' => 4])->assertOk(); // no spot needed
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 5)->assertJsonPath('expansion.bed_spots', 1);
+
+    app(App\Services\Ledger::class)->credit($this->user, 'gold', 1000, 'test');
+    $gold = (int) $this->user->wallet()->value('gold');
+    foreach ([2, 3, 4] as $n) {
+        ($this->api)()->postJson('/api/v1/yard/spot')->assertOk()->assertJsonPath('expansion.bed_spots', $n);
+    }
+    ($this->api)()->postJson('/api/v1/yard/spot')->assertStatus(422)->assertJsonPath('error', 'no_bed_room'); // base room 4
+    expect((int) $this->user->wallet()->value('gold'))->toBe($gold - 3 * (int) config('porchlings.bed_spot.gold'));
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 8); // each spot came with a box
 
     $cat = Cat::orderBy('id')->first();
     PlayerCat::create(['user_id' => $this->user->id, 'cat_id' => $cat->id, 'status' => 'bonded', 'bonding' => 10, 'visits_count' => 10]);
@@ -128,8 +136,20 @@ it('refuses a pack of beds that would not fit and returns the bed of a released 
 
     ($this->api)()->postJson("/api/v1/cats/{$cat->slug}/release")->assertOk();
     expect(PlayerCat::where('cat_id', $cat->id)->value('bed_item_id'))->toBeNull();
-    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 4)
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('expansion.beds', 8)
         ->assertJsonPath('expansion.bed_spots', 4);
+});
+
+it('gives existing players a bed spot for every bed they had', function () {
+    app(App\Services\Inventory::class)->add($this->user, App\Models\Item::where('slug', 'bed_common')->first(), 5); // 6 beds, room 4
+    $old = User::factory()->create();
+    $crowded = User::factory()->create(); // 2 residents, no beds at all
+    foreach (Cat::orderBy('id')->take(2)->get() as $cat) {
+        PlayerCat::create(['user_id' => $crowded->id, 'cat_id' => $cat->id, 'status' => 'bonded', 'bonding' => 10, 'visits_count' => 10]);
+    }
+    (require database_path('migrations/2026_12_19_000010_add_bed_spots_to_users.php'))->down();
+    (require database_path('migrations/2026_12_19_000010_add_bed_spots_to_users.php'))->up();
+    expect(User::find($this->user->id)->bed_spots)->toBe(4)->and(User::find($old->id)->bed_spots)->toBe(1)->and(User::find($crowded->id)->bed_spots)->toBe(2);
 });
 
 it('gives players from before beds-as-items a bed for each resident and a starter bed', function () {

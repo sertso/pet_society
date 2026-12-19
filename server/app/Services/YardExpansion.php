@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\GameRuleException;
+use App\Models\Item;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +12,7 @@ class YardExpansion
 {
     public const SIDES = ['left', 'right'];
 
-    public function __construct(private Ledger $ledger) {}
+    public function __construct(private Ledger $ledger, private Inventory $inventory) {}
 
     public function bowls(User $user): int
     {
@@ -33,10 +34,26 @@ class YardExpansion
         return $assigned + $free;
     }
 
-    /** How many bonded cats can live in the yard: one per bed, and only as many beds as fit. */
+    /** How many bonded cats can live in the yard: one per opened bed spot, and only as many as fit. */
     public function bedSpots(User $user): int
     {
-        return min($this->bedsOwned($user), $this->bedRoom($user));
+        return min((int) $user->bed_spots, $this->bedRoom($user));
+    }
+
+    /** Opens one more bed spot for gold; it comes with a Cozy box. */
+    public function openSpot(User $user): User
+    {
+        return DB::transaction(function () use ($user) {
+            $user = User::whereKey($user->id)->lockForUpdate()->first();
+            if ((int) $user->bed_spots >= $this->bedRoom($user)) {
+                throw new GameRuleException('no_bed_room', 'No room for another bed spot. Open the right side of the yard.');
+            }
+            $this->ledger->debit($user, 'gold', (int) config('porchlings.bed_spot.gold'), 'bed_spot');
+            $user->forceFill(['bed_spots' => (int) $user->bed_spots + 1])->save();
+            $this->inventory->add($user, Item::where('slug', config('porchlings.bed_spot.bed'))->firstOrFail());
+
+            return $user;
+        });
     }
 
     public function expand(User $user, string $side): User
@@ -64,6 +81,7 @@ class YardExpansion
             'right' => (bool) $user->yard_right,
             'bowls' => $this->bowls($user),
             'bed_spots' => $this->bedSpots($user),
+            'spot_price' => (int) config('porchlings.bed_spot.gold'),
             'beds' => $this->bedsOwned($user),
             'bed_room' => $this->bedRoom($user),
             'prices' => array_map(fn ($cfg) => (int) $cfg['gold'], config('porchlings.expansion')),

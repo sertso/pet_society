@@ -358,7 +358,11 @@ export class YardScene extends Phaser.Scene {
         }
       }
     }
-    const freeBeds = this.state.inventory.filter((i) => BEDS.includes(i.item)).flatMap((i) => Array<string>(i.count).fill(i.item));
+    // Empty opened spots show the best free beds; the rest wait in the inventory.
+    const freeBeds = this.state.inventory.filter((i) => BEDS.includes(i.item))
+      .sort((a, b) => BEDS.indexOf(b.item) - BEDS.indexOf(a.item))
+      .flatMap((i) => Array<string>(i.count).fill(i.item))
+      .slice(0, Math.max(0, this.state.expansion.bed_spots - bonded.length));
     let k = 0;
     for (const slug of freeBeds) {
       while (k < spots.length && used.has(k)) k++;
@@ -555,19 +559,19 @@ export class YardScene extends Phaser.Scene {
   }
 
   private openDressFor(slug: string) {
-    const catalog = this.state.catalog.items.filter((i) => i.type === 'accessory' || i.type === 'clothing');
+    const catalog = this.state.catalog.items.filter((i) => i.type === 'accessory' || i.type === 'clothing' || i.type === 'bed');
     openDress(
       () => {
         const c = this.state.cats.find((x) => x.cat === slug);
         return {
           name: this.catName(slug),
-          worn: { head: c?.head ?? null, neck: c?.neck ?? null },
+          worn: { head: c?.head ?? null, neck: c?.neck ?? null, bed: c?.bed ?? null },
           owned: Object.fromEntries(this.state.inventory.map((i) => [i.item, i.count])),
           names: Object.fromEntries(catalog.map((i) => [i.slug, i.name])),
           types: Object.fromEntries(catalog.map((i) => [i.slug, i.type])),
         };
       },
-      async (slot: Slot, item: string | null) => {
+      async (slot: Slot | 'bed', item: string | null) => {
         try {
           await this.api.updateCat(slug, { [slot]: item });
           await this.refresh();
@@ -835,7 +839,11 @@ export class YardScene extends Phaser.Scene {
       }),
       onExpand: (side) => attempt(async () => {
         await this.api.expand(side);
-        this.hint.setText(side === 'left' ? 'A second bowl! Two cats can visit at once.' : 'More room! There is space for more beds now.');
+        this.hint.setText(side === 'left' ? 'A second bowl! Two cats can visit at once.' : 'More room! You can open 4 more bed spots now.');
+      }),
+      onSpot: () => attempt(async () => {
+        await this.api.openSpot();
+        this.hint.setText('A new bed spot with a Cozy box!\nAnother cat can move in now.');
       }),
     });
   }
@@ -1040,7 +1048,7 @@ export class YardScene extends Phaser.Scene {
     const e = this.state.expansion;
     openNoRoom({
       name: this.catName(slug),
-      hasBedRoom: e.beds < e.bed_room,
+      hasBedRoom: e.bed_spots < e.bed_room,
       residents: [...this.residents.keys()].map((s) => ({ slug: s, name: this.catName(s) })),
       onShop: () => this.openShop(),
       onRelease: async (resident) => {

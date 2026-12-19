@@ -15,6 +15,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
+    /** Matches the column default, so a just-created user has its first bed spot in memory too. */
+    protected $attributes = ['bed_spots' => 1];
+
     protected $fillable = ['name', 'email', 'password', 'auth_provider', 'locale'];
 
     protected $hidden = ['password', 'remember_token', 'google_sub'];
