@@ -18,7 +18,7 @@ class Shop
             throw new GameRuleException('not_for_gold', 'This item cannot be bought with gold.');
         }
         DB::transaction(function () use ($user, $item, $quantity) {
-            // Beds go to the inventory; a spot for them is opened separately (YardExpansion::openSpot).
+            // Beds go to the inventory; a spot for them is opened separately (a right-side yard step).
             // Food: $quantity counts packs (config food_pack items each); gold_price is per pack.
             $units = $item->type === 'food' ? $quantity * (int) config('porchlings.food_pack') : $quantity;
             $this->ledger->debit($user, 'gold', $item->gold_price * $quantity, 'shop', $item);

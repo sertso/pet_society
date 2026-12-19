@@ -16,7 +16,7 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     /** Matches the column default, so a just-created user has its first bed spot in memory too. */
-    protected $attributes = ['bed_spots' => 1];
+    protected $attributes = ['bed_spots' => 1, 'yard_left_steps' => 0];
 
     protected $fillable = ['name', 'email', 'password', 'auth_provider', 'locale'];
 

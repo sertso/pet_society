@@ -7,8 +7,6 @@ export type ShopActions = {
   onBuy: (slug: string, quantity: number) => Promise<string | null>;
   /** Open a side of the yard. Resolves with an error message or null. */
   onExpand: (side: 'left' | 'right') => Promise<string | null>;
-  /** Open one more bed spot (comes with a Cozy box). Resolves with an error message or null. */
-  onSpot: () => Promise<string | null>;
 };
 
 type Tab = 'food' | 'toy' | 'clothes' | 'accessory' | 'yard';
@@ -21,7 +19,7 @@ const TABS: [Tab, string, string][] = [
 ];
 let lastTab: Tab = 'food';
 
-export function openShop({ state, onBuy, onExpand, onSpot }: ShopActions): void {
+export function openShop({ state, onBuy, onExpand }: ShopActions): void {
   if (document.querySelector('.name-dialog')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog shop';
@@ -122,26 +120,24 @@ export function openShop({ state, onBuy, onExpand, onSpot }: ShopActions): void 
         }
       }
     } else if (tab === 'yard') {
-      const sides: ['left' | 'right', string, string][] = [
-        ['left', 'Left side', 'A 2nd food bowl: two cats visit at once'],
-        ['right', 'Right side', 'Room for 4 more beds'],
-      ];
-      for (const [side, name, sub] of sides) {
-        const open = s.expansion[side];
-        const price = s.expansion.prices[side];
-        grid.append(card(null, side === 'left' ? '🥣' : '🛏️', name, sub, open ? '✓ Open' : `${price} 🪙`, open || s.wallet.gold < price,
-          () => void act(() => onExpand(side))));
-      }
+      // Owner 2026-12-19: each side grows up to 3 times. Left = one more bowl, right = one more bed spot with a box.
       const e = s.expansion;
-      const full = e.bed_spots >= e.bed_room;
+      const sides: ['left' | 'right', string, string, string][] = [
+        ['left', 'Food bowl', `Bowls: ${e.bowls} of ${1 + e.max_steps.left}`, 'One more cat visits at once'],
+        ['right', 'Bed spot', `Spots: ${Math.min(e.bed_spots, e.bed_room)} of ${e.bed_room}`, 'One more cat can live here · comes with a Cozy box'],
+      ];
+      for (const [side, name, count, sub] of sides) {
+        const full = e.steps[side] >= e.max_steps[side];
+        const price = e.prices[side];
+        grid.append(card(null, side === 'left' ? '🥣' : '🛏️', name, `${count}. ${full ? 'The yard is as big as it gets.' : sub}`,
+          full ? '✓ Max' : `${price} 🪙`, full || s.wallet.gold < price, () => void act(() => onExpand(side))));
+      }
       const note = document.createElement('p');
       note.className = 'shop-soon';
       note.style.padding = '8px 6px';
       note.style.fontSize = '14px';
-      note.textContent = `Bed spots: ${e.bed_spots} of ${e.bed_room}. One spot = one cat that lives here.`;
+      note.textContent = 'Better beds: buy or make one, then swap it in from a cat\'s card (Dress up → Bed).';
       grid.append(note);
-      grid.append(card('assets/items/bed_common.png', '', 'New bed spot', full ? 'No room: open the right side' : 'Comes with a Cozy box',
-        `${e.spot_price} 🪙`, full || s.wallet.gold < e.spot_price, () => void act(onSpot)));
       for (const item of s.catalog.items.filter((i) => i.type === 'bed' && i.gold_price !== null)) {
         const price = item.gold_price ?? 0;
         const have = owned(item.slug);

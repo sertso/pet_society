@@ -7,7 +7,10 @@ use App\Models\Item;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/** Bigger yard: the left side adds a food bowl, the right side adds bed spots. Gold only for now. */
+/**
+ * Bigger yard, up to `max_steps` per side (owner 2026-12-19). Each left step adds a food bowl;
+ * each right step adds a bed spot with a Cozy box. Gold only for now; never changes odds.
+ */
 class YardExpansion
 {
     public const SIDES = ['left', 'right'];
@@ -16,13 +19,19 @@ class YardExpansion
 
     public function bowls(User $user): int
     {
-        return (int) config('porchlings.yard.bowls') + $this->sum($user, 'bowls');
+        return (int) config('porchlings.yard.bowls') + (int) $user->yard_left_steps;
     }
 
-    /** How many beds fit in the yard. */
-    public function bedRoom(User $user): int
+    /** How many bonded cats can live in the yard: one per bed spot. */
+    public function bedSpots(User $user): int
     {
-        return (int) config('porchlings.yard.bed_room') + $this->sum($user, 'bed_room');
+        return (int) $user->bed_spots;
+    }
+
+    /** The most bed spots a yard can have: the starter spot plus every right step. */
+    public function bedRoom(): int
+    {
+        return 1 + (int) config('porchlings.expansion.right.max_steps');
     }
 
     /** Beds the player owns: under a cat or free in the inventory. */
@@ -34,26 +43,9 @@ class YardExpansion
         return $assigned + $free;
     }
 
-    /** How many bonded cats can live in the yard: one per opened bed spot, and only as many as fit. */
-    public function bedSpots(User $user): int
+    public function steps(User $user, string $side): int
     {
-        return min((int) $user->bed_spots, $this->bedRoom($user));
-    }
-
-    /** Opens one more bed spot for gold; it comes with a Cozy box. */
-    public function openSpot(User $user): User
-    {
-        return DB::transaction(function () use ($user) {
-            $user = User::whereKey($user->id)->lockForUpdate()->first();
-            if ((int) $user->bed_spots >= $this->bedRoom($user)) {
-                throw new GameRuleException('no_bed_room', 'No room for another bed spot. Open the right side of the yard.');
-            }
-            $this->ledger->debit($user, 'gold', (int) config('porchlings.bed_spot.gold'), 'bed_spot');
-            $user->forceFill(['bed_spots' => (int) $user->bed_spots + 1])->save();
-            $this->inventory->add($user, Item::where('slug', config('porchlings.bed_spot.bed'))->firstOrFail());
-
-            return $user;
-        });
+        return $side === 'left' ? (int) $user->yard_left_steps : max(0, (int) $user->bed_spots - 1);
     }
 
     public function expand(User $user, string $side): User
@@ -64,11 +56,16 @@ class YardExpansion
 
         return DB::transaction(function () use ($user, $side) {
             $user = User::whereKey($user->id)->lockForUpdate()->first();
-            if ($user->{'yard_'.$side}) {
-                throw new GameRuleException('already_expanded', 'This side of the yard is already open.');
+            if ($this->steps($user, $side) >= (int) config("porchlings.expansion.$side.max_steps")) {
+                throw new GameRuleException('already_expanded', 'This side of the yard is as big as it gets.');
             }
             $this->ledger->debit($user, 'gold', (int) config("porchlings.expansion.$side.gold"), 'expansion');
-            $user->forceFill(['yard_'.$side => true])->save();
+            if ($side === 'left') {
+                $user->forceFill(['yard_left' => true, 'yard_left_steps' => (int) $user->yard_left_steps + 1])->save();
+            } else {
+                $user->forceFill(['yard_right' => true, 'bed_spots' => (int) $user->bed_spots + 1])->save();
+                $this->inventory->add($user, Item::where('slug', config('porchlings.expansion.right.bed'))->firstOrFail());
+            }
 
             return $user;
         });
@@ -79,24 +76,13 @@ class YardExpansion
         return [
             'left' => (bool) $user->yard_left,
             'right' => (bool) $user->yard_right,
+            'steps' => ['left' => $this->steps($user, 'left'), 'right' => $this->steps($user, 'right')],
+            'max_steps' => array_map(fn ($cfg) => (int) $cfg['max_steps'], config('porchlings.expansion')),
             'bowls' => $this->bowls($user),
             'bed_spots' => $this->bedSpots($user),
-            'spot_price' => (int) config('porchlings.bed_spot.gold'),
             'beds' => $this->bedsOwned($user),
-            'bed_room' => $this->bedRoom($user),
+            'bed_room' => $this->bedRoom(),
             'prices' => array_map(fn ($cfg) => (int) $cfg['gold'], config('porchlings.expansion')),
         ];
-    }
-
-    private function sum(User $user, string $key): int
-    {
-        $n = 0;
-        foreach (self::SIDES as $side) {
-            if ($user->{'yard_'.$side}) {
-                $n += (int) config("porchlings.expansion.$side.$key", 0);
-            }
-        }
-
-        return $n;
     }
 }

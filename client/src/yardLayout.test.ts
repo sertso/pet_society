@@ -12,6 +12,8 @@ describe('yard layout', () => {
 
   it('adds a bowl on the left and bed spots on the right', () => {
     expect(yardLayout({ left: true, right: false }).bowls).toHaveLength(2);
+    expect(yardLayout({ left: true, right: false, bowls: 4 }).bowls).toHaveLength(4);
+    expect(yardLayout({ left: true, right: true }).bedSpots[1].x).toBeGreaterThan(3); // first right spot is on the new ground
     const both = yardLayout({ left: true, right: true });
     expect(both.variant).toBe('both');
     expect(both.bedSpots).toHaveLength(8);

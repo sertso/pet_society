@@ -55,7 +55,10 @@ export type GameState = {
   leave_warning: { cat: string; name: string } | null;
   visit: Visit | null;
   visits: Visit[];
-  expansion: { left: boolean; right: boolean; bowls: number; bed_spots: number; spot_price: number; beds: number; bed_room: number; prices: { left: number; right: number } };
+  expansion: {
+    left: boolean; right: boolean; bowls: number; bed_spots: number; beds: number; bed_room: number;
+    steps: { left: number; right: number }; max_steps: { left: number; right: number }; prices: { left: number; right: number };
+  };
   catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[]; food_pack: number };
 };
 
@@ -92,7 +95,6 @@ export class Api {
 
   state() { return this.request<GameState>('GET', '/state'); }
   tick() { return this.request<{ visits: Visit[] }>('POST', '/yard/tick'); }
-  openSpot() { return this.request<{ gold: number }>('POST', '/yard/spot', {}); }
   expand(side: 'left' | 'right') { return this.request<{ gold: number }>('POST', '/yard/expand', { side }); }
   feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
   collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }

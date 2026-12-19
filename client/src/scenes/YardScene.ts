@@ -282,7 +282,7 @@ export class YardScene extends Phaser.Scene {
     this.state = await this.api.state();
     this.goldText.setText(String(this.state.wallet.gold));
     const e = this.state.expansion;
-    if (e && (!before || before.left !== e.left || before.right !== e.right)) this.applyLayout();
+    if (e && (!before || before.left !== e.left || before.right !== e.right || before.bowls !== e.bowls)) this.applyLayout();
     this.leaveWarning.update(this.state.leave_warning);
     if (this.state.cats.some((c) => c.status === 'bonded')) void this.leaveWarning.askOnce();
     this.drawTray();
@@ -839,11 +839,7 @@ export class YardScene extends Phaser.Scene {
       }),
       onExpand: (side) => attempt(async () => {
         await this.api.expand(side);
-        this.hint.setText(side === 'left' ? 'A second bowl! Two cats can visit at once.' : 'More room! You can open 4 more bed spots now.');
-      }),
-      onSpot: () => attempt(async () => {
-        await this.api.openSpot();
-        this.hint.setText('A new bed spot with a Cozy box!\nAnother cat can move in now.');
+        this.hint.setText(side === 'left' ? 'A new bowl! One more cat can visit at once.' : 'A new bed spot with a Cozy box!\nAnother cat can move in now.');
       }),
     });
   }
@@ -1048,7 +1044,7 @@ export class YardScene extends Phaser.Scene {
     const e = this.state.expansion;
     openNoRoom({
       name: this.catName(slug),
-      hasBedRoom: e.bed_spots < e.bed_room,
+      hasBedRoom: e.steps.right < e.max_steps.right,
       residents: [...this.residents.keys()].map((s) => ({ slug: s, name: this.catName(s) })),
       onShop: () => this.openShop(),
       onRelease: async (resident) => {

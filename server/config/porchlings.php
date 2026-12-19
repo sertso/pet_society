@@ -128,16 +128,14 @@ return [
         'max_slots' => 12, // grows with yard expansion later; expansion never changes odds
         'size' => 8,       // tiles per side for x/y validation
         'bowls' => 1,      // visitors at the same time
-        'bed_room' => 4,   // beds that fit in the yard; owner 2026-12-19: 1 bed = 1 cat
     ],
 
     // Yard expansion (gold; paid currency stays off until billing is approved). Never changes odds.
-    // A new bed spot: room for one more resident, comes with this bed. Up to the yard's bed room.
-    'bed_spot' => ['gold' => 50, 'bed' => 'bed_common'],
-
+    // Owner 2026-12-19: each side grows up to 3 times. Left: +1 food bowl per step. Right: +1 bed
+    // spot per step, which comes with a Cozy box (1 bed spot = 1 resident; better beds are swapped in).
     'expansion' => [
-        'left' => ['gold' => 400, 'bowls' => 1, 'bed_room' => 0],
-        'right' => ['gold' => 600, 'bowls' => 0, 'bed_room' => 4],
+        'left' => ['gold' => 400, 'max_steps' => 3],
+        'right' => ['gold' => 600, 'max_steps' => 3, 'bed' => 'bed_common'],
     ],
 
     // Morning gift: once per cooldown each resident cat leaves gold (by rarity) and sometimes

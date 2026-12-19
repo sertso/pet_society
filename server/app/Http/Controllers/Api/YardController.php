@@ -46,13 +46,6 @@ class YardController extends Controller
         return response()->json(['gold' => $user->wallet()->value('gold'), 'expansion' => $expansion->summary($user)]);
     }
 
-    public function openSpot(Request $request, YardExpansion $expansion): JsonResponse
-    {
-        $user = $expansion->openSpot($request->user());
-
-        return response()->json(['gold' => $user->wallet()->value('gold'), 'expansion' => $expansion->summary($user)]);
-    }
-
     public function collect(Request $request, VisitService $visits): JsonResponse
     {
         $data = $request->validate(['visit_id' => ['required', 'integer']]);
