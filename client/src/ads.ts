@@ -20,8 +20,8 @@ function admob(): Promise<AdMobModule | null> {
     let info = await AdMob.requestConsentInfo();
     if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
     if (!info.canRequestAds) return null;
-    // Store audience is 13+ (docs/BRIEF.md): keep ads family-friendly.
-    await AdMob.initialize({ maxAdContentRating: MaxAdContentRating.ParentalGuidance });
+    // Content rating is about PEGI 3: ads must fit it (Play ads policy), so General only.
+    await AdMob.initialize({ maxAdContentRating: MaxAdContentRating.General });
     return mod;
   })().catch(() => {
     sdk = null; // try again next time
@@ -50,7 +50,19 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Plays one rewarded video for a placement and waits for the server's verdict.
  * Resolves with the result, or with a short message for the player.
  */
+let playing = false;
+
 export async function watchAd(api: Api, placement: AdPlacement): Promise<AdResult | string> {
+  if (playing) return 'A video is already playing.';
+  playing = true;
+  try {
+    return await play(api, placement);
+  } finally {
+    playing = false;
+  }
+}
+
+async function play(api: Api, placement: AdPlacement): Promise<AdResult | string> {
   const view = await api.adStart(placement);
   const ads = await admob();
   if (ads) {

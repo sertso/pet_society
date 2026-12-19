@@ -91,7 +91,7 @@ export function openShop({ state, onBuy, onExpand, onWatchGold }: ShopActions): 
       const watch = document.createElement('button');
       watch.type = 'button';
       watch.className = 'ad-watch';
-      watch.textContent = `▶ +${ad.gold} 🪙`;
+      watch.textContent = `▶ +${ad.gold} 🪙 · ${ad.left}/${ad.daily}`;
       watch.title = `Watch a short video for ${ad.gold} gold (${ad.left} left today)`;
       watch.disabled = busy;
       watch.addEventListener('click', () => void act(onWatchGold));

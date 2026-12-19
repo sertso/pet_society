@@ -20,6 +20,9 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['user_id', 'placement', 'status', 'granted_at']);
         });
+        // Gold of the last morning gift, for the "double it" video.
+        Schema::table('users', fn (Blueprint $t) => $t->unsignedInteger('last_gift_gold')->default(0));
+        // Nobody could buy paid currency yet (billing never shipped), so these hold only zeros.
         Schema::table('wallets', fn (Blueprint $t) => $t->dropColumn('paid'));
         Schema::table('items', fn (Blueprint $t) => $t->dropColumn('paid_price'));
     }
@@ -27,6 +30,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('ad_rewards');
+        Schema::table('users', fn (Blueprint $t) => $t->dropColumn('last_gift_gold'));
         Schema::table('wallets', fn (Blueprint $t) => $t->unsignedBigInteger('paid')->default(0));
         Schema::table('items', fn (Blueprint $t) => $t->unsignedInteger('paid_price')->nullable());
     }

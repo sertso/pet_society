@@ -185,7 +185,8 @@ return [
         'fake' => (bool) env('ADS_FAKE', false),
         'pending_minutes' => 30,   // an ad started but not verified within this time is dropped
         'verifier_keys_url' => 'https://www.gstatic.com/admob/reward/verifier-keys.json',
-        // Comma-separated rewarded ad unit ids allowed in the callback; empty = any unit of the app.
+        // Our rewarded ad unit ids (ca-app-pub-<publisher>/<unit>, comma-separated). Callbacks for any
+        // other unit are ignored, so nothing is granted until this is set.
         'ad_units' => array_values(array_filter(explode(',', (string) env('ADMOB_REWARDED_AD_UNITS', '')))),
         'placements' => [
             'gold' => ['daily' => 5, 'gold' => 30],   // "watch an ad, get 30 gold"

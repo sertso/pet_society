@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Exceptions\GameRuleException;
 use App\Models\AdReward;
 use App\Models\Item;
-use App\Models\LedgerEntry;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +24,12 @@ class AdRewards
         return (bool) config('porchlings.ads.enabled');
     }
 
+    /** Test servers only: grant without SSV. Never in production, whatever ADS_FAKE says. */
+    public function fake(): bool
+    {
+        return $this->enabled() && (bool) config('porchlings.ads.fake') && ! app()->isProduction();
+    }
+
     /** What the player can watch right now; null when ads are off. */
     public function offers(User $user): ?array
     {
@@ -35,10 +40,11 @@ class AdRewards
         $giftGold = $this->giftGold($user);
 
         return [
-            'fake' => (bool) config('porchlings.ads.fake'),
-            'gold' => ['left' => $this->left($user, 'gold'), 'gold' => (int) $cfg['gold']['gold']],
-            'gift_double' => ['left' => $giftGold > 0 ? $this->left($user, 'gift_double') : 0, 'gold' => $giftGold],
-            'token' => ['left' => $this->left($user, 'token')], // needs a chosen blueprint too
+            'fake' => $this->fake(),
+            'gold' => ['left' => $this->left($user, 'gold'), 'daily' => (int) $cfg['gold']['daily'], 'gold' => (int) $cfg['gold']['gold']],
+            'gift_double' => ['left' => $giftGold > 0 ? $this->left($user, 'gift_double') : 0, 'daily' => (int) $cfg['gift_double']['daily'], 'gold' => $giftGold],
+            // Also needs a chosen blueprint; the client shows it only then.
+            'token' => ['left' => $this->left($user, 'token'), 'daily' => (int) $cfg['token']['daily']],
         ];
     }
 
@@ -49,8 +55,7 @@ class AdRewards
             throw new GameRuleException('ads_off', 'Videos are not available right now.');
         }
         $this->assertCanGrant($user, $placement);
-        // One open view per placement: starting again drops the previous one.
-        AdReward::where('user_id', $user->id)->where('placement', $placement)->where('status', 'pending')->update(['status' => 'refused']);
+        // Earlier open views stay valid (a callback may still be on its way); the cap is checked again at grant.
 
         return AdReward::create(['user_id' => $user->id, 'placement' => $placement]);
     }
@@ -111,9 +116,17 @@ class AdRewards
         if ($placement === 'gift_double' && $this->giftGold($user) <= 0) {
             throw new GameRuleException('no_gift', 'Open your cats\' gifts first.');
         }
-        if ($placement === 'token' && ! $user->blueprint_item_id) {
+        if ($placement === 'token' && ! $this->blueprintSlug($user)) {
             throw new GameRuleException('no_blueprint', 'Pick something to make first.');
         }
+    }
+
+    /** The chosen blueprint, if it is still one that can be made. */
+    private function blueprintSlug(User $user): ?string
+    {
+        $slug = $user->blueprint_item_id ? Item::whereKey($user->blueprint_item_id)->value('slug') : null;
+
+        return $slug && array_key_exists($slug, config('porchlings.blueprints.items')) ? $slug : null;
     }
 
     private function left(User $user, string $placement): int
@@ -133,11 +146,7 @@ class AdRewards
         }
         $doubled = AdReward::where('user_id', $user->id)->where('placement', 'gift_double')->where('status', 'granted')
             ->where('granted_at', '>=', $at)->exists();
-        if ($doubled) {
-            return 0;
-        }
 
-        return (int) LedgerEntry::where('user_id', $user->id)->where('reason', 'gift')
-            ->where('created_at', '>=', $at->copy()->subMinute())->sum('amount');
+        return $doubled ? 0 : (int) $user->last_gift_gold;
     }
 }

@@ -7,7 +7,7 @@ const icon = (b: Blueprint) =>
   b.type === 'bed' ? `assets/items/${b.item}.png` : `assets/accessories/icon_${b.item}.webp`;
 
 /** Opt-in rewarded video for one token (only when the server has ads on). */
-export type CraftAds = { left: () => number; watch: () => Promise<string> };
+export type CraftAds = { left: () => number; daily: () => number; watch: () => Promise<string> };
 
 export function openCraft(api: Api, onCrafted: () => void, ads?: CraftAds): void {
   if (document.querySelector('.name-dialog, .yarn-game')) return;
@@ -84,12 +84,13 @@ export function openCraft(api: Api, onCrafted: () => void, ads?: CraftAds): void
     x.className = 'shop-close';
     x.textContent = '✕';
     x.addEventListener('click', close);
-    head.append(title, today);
+    head.append(title, today, x);
+    let adRow: HTMLElement | null = null;
     if (ads && data?.active && ads.left() > 0) {
       const watch = document.createElement('button');
       watch.type = 'button';
       watch.className = 'ad-watch';
-      watch.textContent = '▶ +1 token';
+      watch.textContent = `▶ Watch a video: +1 token · ${ads.left()}/${ads.daily()} left`;
       watch.title = `Watch a short video for a token (${ads.left()} left today)`;
       watch.disabled = busy;
       watch.addEventListener('click', () => {
@@ -106,9 +107,10 @@ export function openCraft(api: Api, onCrafted: () => void, ads?: CraftAds): void
           render();
         });
       });
-      head.append(watch);
+      adRow = document.createElement('div');
+      adRow.className = 'craft-ad';
+      adRow.append(watch);
     }
-    head.append(x);
     const note = document.createElement('small');
     note.className = 'craft-note';
     note.textContent = message || 'Pick a blueprint, then untangle yarn. Each win is a token; collect enough to make the item.';
@@ -146,7 +148,7 @@ export function openCraft(api: Api, onCrafted: () => void, ads?: CraftAds): void
       card.append(pic, name, bar, count, btn);
       grid.append(card);
     }
-    box.append(head, note, grid);
+    box.append(head, ...(adRow ? [adRow] : []), note, grid);
     grid.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
   }
 

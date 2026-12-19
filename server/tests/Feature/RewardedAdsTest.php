@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
-    config(['porchlings.ads.enabled' => true, 'porchlings.ads.fake' => false]);
+    config(['porchlings.ads.enabled' => true, 'porchlings.ads.fake' => false,
+        'porchlings.ads.ad_units' => ['ca-app-pub-1111111111111111/1234567890']]);
     $this->seed(CatalogSeeder::class);
     $res = $this->postJson('/api/v1/auth/guest')->assertCreated();
     $this->token = $res->json('token');
@@ -141,4 +142,38 @@ it('keeps views private to their player', function () {
     $other = $this->postJson('/api/v1/auth/guest')->json('token');
     app('auth')->forgetGuards(); // the test app keeps the first player signed in otherwise
     $this->withToken($other)->getJson('/api/v1/ads/'.$start->json('id'))->assertNotFound();
+});
+
+it('ignores validly signed callbacks for ad units that are not ours', function () {
+    $start = ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'gold'])->assertOk();
+    $params = ['custom_data' => $start->json('id'), 'user_id' => $start->json('user_id'), 'transaction_id' => 'foreign'];
+    $this->get(($this->callback)(['ad_unit' => '9999999999'] + $params))->assertOk();
+    config(['porchlings.ads.ad_units' => []]); // not configured: nothing counts
+    $this->get(($this->callback)($params))->assertOk();
+    expect(AdReward::find($start->json('id'))->status)->toBe('pending');
+
+    config(['porchlings.ads.ad_units' => ['ca-app-pub-1111111111111111/1234567890']]);
+    $this->get(($this->callback)($params))->assertOk();
+    expect(AdReward::find($start->json('id'))->status)->toBe('granted');
+});
+
+it('counts one AdMob transaction once even across views', function () {
+    ($this->watch)('gold', 'same-tx')->assertJsonPath('status', 'granted');
+    ($this->watch)('gold', 'same-tx')->assertJsonPath('status', 'pending');
+    ($this->api)()->getJson('/api/v1/state')->assertJsonPath('wallet.gold', 80);
+});
+
+it('keeps an earlier view valid when the player starts another one', function () {
+    $first = ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'gold'])->json('id');
+    ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'gold'])->assertOk();
+    $this->get(($this->callback)(['custom_data' => $first, 'user_id' => (string) $this->user->id, 'transaction_id' => 'late-first']))->assertOk();
+    expect(AdReward::find($first)->status)->toBe('granted');
+});
+
+it('never grants fake views in production', function () {
+    config(['porchlings.ads.fake' => true]);
+    app()->detectEnvironment(fn () => 'production');
+    $start = ($this->api)()->postJson('/api/v1/ads/start', ['placement' => 'gold'])->assertOk()->assertJsonPath('fake', false);
+    ($this->api)()->postJson('/api/v1/ads/'.$start->json('id').'/complete')->assertNotFound();
+    app()->detectEnvironment(fn () => 'testing');
 });

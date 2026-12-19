@@ -103,7 +103,7 @@ There is no paid currency, purchase or subscription (owner 2026-12-19: no Play m
   - **Token**: "▶ +1 token" in Make things when a blueprint is chosen; 3/day on top of the 10 mini-game wins; a token that completes a set makes the item.
 - Flow: `POST /ads/start {placement}` -> view id; the client passes it to AdMob as SSV `custom_data` (and the player id as `user_id`); AdMob calls `GET /ads/callback` signed with Google's keys; the server checks the signature, the player, the cap and that the view is < 30 min old, then grants through the ledger (reason `ad`) or crafting. `GET /ads/{id}` is polled by the client. Each AdMob `transaction_id` counts once.
 - Test servers: `ADS_FAKE=true` adds `POST /ads/{id}/complete` (grants without SSV, since Google's demo ads never call back). Never on the live server.
-- Client: `@capacitor-community/admob`, UMP consent before the first ad, max ad content rating PG, "Ad privacy choices" in Settings where consent rules require it. Demo app id / ad unit until the real AdMob app exists (`admob_app_id` in Android strings.xml, `VITE_ADMOB_REWARDED_UNIT`).
+- Client: `@capacitor-community/admob`, UMP consent before the first ad, max ad content rating G (fits PEGI 3), "Ad privacy choices" in Settings where consent rules require it. Demo app id / ad unit until the real AdMob app exists (`admob_app_id` in Android strings.xml, `VITE_ADMOB_REWARDED_UNIT`).
 
 ## Social (later)
 - View a friend's yard and cats.

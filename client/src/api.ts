@@ -189,9 +189,9 @@ export interface MinigameResult {
 export type AdPlacement = 'gold' | 'gift_double' | 'token';
 export interface AdOffers {
   fake: boolean;
-  gold: { left: number; gold: number };
-  gift_double: { left: number; gold: number };
-  token: { left: number };
+  gold: { left: number; daily: number; gold: number };
+  gift_double: { left: number; daily: number; gold: number };
+  token: { left: number; daily: number };
 }
 export interface AdResult {
   status: 'pending' | 'granted' | 'refused';

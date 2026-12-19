@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdReward;
 use App\Services\AdRewards;
 use App\Support\Ads\AdMobSsv;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -20,7 +21,7 @@ class AdController extends Controller
         $data = $request->validate(['placement' => ['required', 'string', Rule::in(AdRewards::PLACEMENTS)]]);
         $ad = $ads->start($request->user(), $data['placement']);
 
-        return response()->json(['id' => $ad->id, 'user_id' => (string) $request->user()->id, 'fake' => (bool) config('porchlings.ads.fake')]);
+        return response()->json(['id' => $ad->id, 'user_id' => (string) $request->user()->id, 'fake' => $ads->fake()]);
     }
 
     /** The client polls this after the ad closes until the SSV callback has granted (or refused) it. */
@@ -34,7 +35,8 @@ class AdController extends Controller
     /** Test servers only (ADS_FAKE): grants without SSV, since Google's test ads never call back. */
     public function fakeComplete(Request $request, AdRewards $ads, string $id): JsonResponse
     {
-        abort_unless(config('porchlings.ads.fake') && $ads->enabled(), 404);
+        abort_unless($ads->fake(), 404);
+        Log::info('ads: fake grant (ADS_FAKE)', ['user' => $request->user()->id]);
         $ad = AdReward::whereKey($id)->where('user_id', $request->user()->id)->firstOrFail();
 
         return $this->result($request, $ads->grant($ad, null), $ads);
@@ -47,10 +49,12 @@ class AdController extends Controller
         if ($params === null) {
             return response('bad signature', 400);
         }
-        $units = config('porchlings.ads.ad_units');
+        // Google signs callbacks for every AdMob app, so only our own rewarded units count.
+        // Config holds full ids (ca-app-pub-<publisher>/<unit>); the callback sends only <unit>.
+        $units = array_map(fn ($u) => substr((string) strrchr('/'.$u, '/'), 1), config('porchlings.ads.ad_units'));
         $unit = $params['ad_unit'] ?? '';
-        if ($units && ! in_array($unit, $units, true) && ! in_array('ca-app-pub-'.$unit, $units, true)) {
-            Log::warning('admob ssv: unknown ad unit', ['ad_unit' => $unit]);
+        if ($unit === '' || ! in_array($unit, $units, true)) {
+            Log::warning('admob ssv: ad unit not ours', ['ad_unit' => $unit]);
 
             return response('ok');
         }
@@ -61,7 +65,11 @@ class AdController extends Controller
             || AdReward::where('transaction_id', $tx)->where('id', '!=', $ad->id)->exists()) {
             return response('ok');
         }
-        $ads->grant($ad, $tx);
+        try {
+            $ads->grant($ad, $tx);
+        } catch (UniqueConstraintViolationException) {
+            // The same transaction raced in through another view: it already counted once.
+        }
 
         return response('ok');
     }

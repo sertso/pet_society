@@ -897,6 +897,7 @@ export class YardScene extends Phaser.Scene {
       sfx.tap();
       openCraft(this.api, () => void this.refresh(), {
         left: () => this.state.ads?.token.left ?? 0,
+        daily: () => this.state.ads?.token.daily ?? 0,
         watch: () => this.watchAd('token'),
       });
     });

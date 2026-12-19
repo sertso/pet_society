@@ -47,7 +47,8 @@ class AdMobSsv
     private function key(string $keyId): ?string
     {
         $keys = Cache::get(self::CACHE_KEY);
-        if (! is_array($keys) || (! isset($keys[$keyId]) && Cache::add('admob_ssv_refetch', 1, 60))) {
+        // At most one fetch a minute, also while the cache is empty (failed fetch, unsigned spam).
+        if ((! is_array($keys) || ! isset($keys[$keyId])) && Cache::add('admob_ssv_refetch', 1, 60)) {
             $keys = $this->fetch() ?? (is_array($keys) ? $keys : null);
         }
 
