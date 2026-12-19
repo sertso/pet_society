@@ -16,6 +16,8 @@ type AdMobModule = typeof import('@capacitor-community/admob');
 let sdk: Promise<AdMobModule | null> | null = null;
 /** Why the ad SDK is not available, shown to the player instead of failing silently. */
 let sdkError = '';
+/** False when consent could not be checked: then ads are requested non-personalized (npa). */
+let personalized = false;
 
 /** Consent (UMP) first, then the SDK. Null on the web or when consent does not allow ads. */
 function admob(): Promise<AdMobModule | null> {
@@ -23,9 +25,17 @@ function admob(): Promise<AdMobModule | null> {
   sdk ??= (async () => {
     const mod = await import('@capacitor-community/admob');
     const { AdMob, AdmobConsentStatus, MaxAdContentRating } = mod;
-    let info = await AdMob.requestConsentInfo();
-    if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
-    if (!info.canRequestAds) {
+    let info: Awaited<ReturnType<typeof AdMob.requestConsentInfo>> | null = null;
+    try {
+      info = await AdMob.requestConsentInfo();
+      if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) info = await AdMob.showConsentForm();
+      personalized = true;
+    } catch {
+      // Consent info could not be read (e.g. no consent message published in AdMob yet). Ads still play,
+      // but only non-personalized ones, which need no consent.
+      personalized = false;
+    }
+    if (info && !info.canRequestAds) {
       sdk = null; // ask again on the next tap
       sdkError = 'ad consent not given';
       return null;
@@ -86,7 +96,7 @@ async function play(api: Api, placement: AdPlacement, visitId?: number): Promise
   if (ads) {
     try {
       // isTesting: test builds ask Google for test videos only, whatever the ad unit.
-      await ads.AdMob.prepareRewardVideoAd({ adId: UNIT, isTesting: TEST_BUILD, ssv: { userId: view.user_id, customData: view.id } });
+      await ads.AdMob.prepareRewardVideoAd({ adId: UNIT, isTesting: TEST_BUILD, npa: !personalized, ssv: { userId: view.user_id, customData: view.id } });
       await ads.AdMob.showRewardVideoAd();
     } catch (e) {
       const err = e as { code?: string; message?: string };
