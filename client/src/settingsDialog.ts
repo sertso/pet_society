@@ -124,7 +124,18 @@ export function openSettings({ playerId, server, onServer, onDelete, google, onA
     });
     box.append(privacy);
   }
-  box.append(srv, del, row);
+  // Play User Data policy: the privacy policy must be reachable from inside the app.
+  // Capacitor opens links to other hosts in the system browser.
+  const policy = document.createElement('a');
+  policy.href = `${server.replace(/\/+$/, '')}/privacy`;
+  policy.target = '_blank';
+  policy.rel = 'noopener';
+  policy.textContent = 'Privacy Policy';
+  policy.className = 'policy-link';
+  policy.style.display = 'block';
+  policy.style.textAlign = 'center';
+  policy.style.margin = '0 0 10px';
+  box.append(srv, policy, del, row);
   wrap.append(box);
   document.body.append(wrap);
   const done = () => wrap.remove();
