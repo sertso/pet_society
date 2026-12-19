@@ -6,7 +6,10 @@ import { playYarn } from './yarnGame';
 const icon = (b: Blueprint) =>
   b.type === 'bed' ? `assets/items/${b.item}.png` : `assets/accessories/icon_${b.item}.webp`;
 
-export function openCraft(api: Api, onCrafted: () => void): void {
+/** Opt-in rewarded video for one token (only when the server has ads on). */
+export type CraftAds = { left: () => number; daily: () => number; watch: () => Promise<string> };
+
+export function openCraft(api: Api, onCrafted: () => void, ads?: CraftAds): void {
   if (document.querySelector('.name-dialog, .yarn-game')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog shop craft';
@@ -82,6 +85,32 @@ export function openCraft(api: Api, onCrafted: () => void): void {
     x.textContent = '✕';
     x.addEventListener('click', close);
     head.append(title, today, x);
+    let adRow: HTMLElement | null = null;
+    if (ads && data?.active && ads.left() > 0) {
+      const watch = document.createElement('button');
+      watch.type = 'button';
+      watch.className = 'ad-watch';
+      watch.textContent = `▶ Watch a video: +1 token · ${ads.left()}/${ads.daily()} left`;
+      watch.title = `Watch a short video for a token (${ads.left()} left today)`;
+      watch.disabled = busy;
+      watch.addEventListener('click', () => {
+        busy = true;
+        render();
+        void ads.watch().then((msg) => {
+          message = msg;
+          return api.blueprints();
+        }).then((d) => {
+          data = d;
+          if (message.includes('finished')) onCrafted();
+        }).finally(() => {
+          busy = false;
+          render();
+        });
+      });
+      adRow = document.createElement('div');
+      adRow.className = 'craft-ad';
+      adRow.append(watch);
+    }
     const note = document.createElement('small');
     note.className = 'craft-note';
     note.textContent = message || 'Pick a blueprint, then untangle yarn. Each win is a token; collect enough to make the item.';
@@ -119,7 +148,7 @@ export function openCraft(api: Api, onCrafted: () => void): void {
       card.append(pic, name, bar, count, btn);
       grid.append(card);
     }
-    box.append(head, note, grid);
+    box.append(head, ...(adRow ? [adRow] : []), note, grid);
     grid.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
   }
 

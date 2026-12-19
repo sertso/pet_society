@@ -7,6 +7,7 @@ use App\Http\Resources\VisitResource;
 use App\Models\Item;
 use App\Models\Visit;
 use App\Models\YardSlot;
+use App\Services\AdRewards;
 use App\Services\VisitService;
 use App\Services\Yard;
 use App\Services\YardExpansion;
@@ -46,13 +47,18 @@ class YardController extends Controller
         return response()->json(['gold' => $user->wallet()->value('gold'), 'expansion' => $expansion->summary($user)]);
     }
 
-    public function collect(Request $request, VisitService $visits): JsonResponse
+    public function collect(Request $request, VisitService $visits, AdRewards $ads): JsonResponse
     {
         $data = $request->validate(['visit_id' => ['required', 'integer']]);
         $visit = Visit::where('user_id', $request->user()->id)->findOrFail($data['visit_id']);
         $visit = $visits->collect($request->user(), $visit);
 
-        return response()->json(['gold' => $request->user()->wallet()->value('gold'), 'collected' => $visit->gold_left]);
+        return response()->json([
+            'gold' => $request->user()->wallet()->value('gold'),
+            'collected' => $visit->gold_left,
+            // Optional "x2" video for this coin (rare cats only; null when ads are off or the cap is used).
+            'double' => $ads->doubleOffer($request->user(), $visit),
+        ]);
     }
 
     public function place(Request $request, Yard $yard): JsonResponse

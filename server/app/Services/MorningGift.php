@@ -50,7 +50,7 @@ class MorningGift
                 }
                 $gifts[] = ['cat' => $pc->cat->slug, 'gold' => $gold, 'food' => $food?->slug, 'food_count' => $food ? (int) $cfg['food_count'] : 0];
             }
-            $user->forceFill(['last_gift_at' => now()])->save();
+            $user->forceFill(['last_gift_at' => now(), 'last_gift_gold' => array_sum(array_column($gifts, 'gold'))])->save();
 
             return $gifts;
         });

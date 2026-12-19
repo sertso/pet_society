@@ -11,7 +11,7 @@ class Shop
 {
     public function __construct(private Ledger $ledger, private Inventory $inventory, private YardExpansion $expansion) {}
 
-    /** Gold purchases only for now; paid currency stays behind a flag (CLAUDE.md). */
+    /** Everything is bought with gold (there is no paid currency). */
     public function buyWithGold(User $user, Item $item, int $quantity): void
     {
         if ($item->gold_price === null || ! in_array($item->type, ['food', 'toy', 'bed', 'decor', 'accessory', 'clothing'], true)) {

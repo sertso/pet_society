@@ -88,20 +88,31 @@ class Crafting
             }
 
             $item = Item::findOrFail($s->item_id);
-            $needed = (int) (config('porchlings.blueprints.items')[$item->slug] ?? 0);
-            $p = BlueprintProgress::firstOrCreate(['user_id' => $user->id, 'item_id' => $item->id]);
-            $p->tokens++;
-            $crafted = null;
-            if ($needed > 0 && $p->tokens >= $needed) {
-                $p->tokens -= $needed;
-                $p->crafted++;
-                $this->inventory->add($user, $item);
-                $crafted = $item->slug;
-            }
-            $p->save();
 
-            return ['won' => true, 'practice' => false, 'item' => $item->slug, 'tokens' => $p->tokens, 'needed' => $needed, 'crafted' => $crafted];
+            return ['won' => true, 'practice' => false] + $this->addToken($user, $item);
         });
+    }
+
+    /**
+     * One token towards an item's blueprint; a full set makes the item. Call inside a transaction.
+     *
+     * @return array{item: string, tokens: int, needed: int, crafted: ?string}
+     */
+    public function addToken(User $user, Item $item): array
+    {
+        $needed = (int) (config('porchlings.blueprints.items')[$item->slug] ?? 0);
+        $p = BlueprintProgress::firstOrCreate(['user_id' => $user->id, 'item_id' => $item->id]);
+        $p->tokens++;
+        $crafted = null;
+        if ($needed > 0 && $p->tokens >= $needed) {
+            $p->tokens -= $needed;
+            $p->crafted++;
+            $this->inventory->add($user, $item);
+            $crafted = $item->slug;
+        }
+        $p->save();
+
+        return ['item' => $item->slug, 'tokens' => $p->tokens, 'needed' => $needed, 'crafted' => $crafted];
     }
 
     private function winsToday(User $user): int

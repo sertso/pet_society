@@ -14,9 +14,11 @@ export type SettingsActions = {
   onDelete: () => Promise<void>;
   /** Omitted where Google sign-in is not available (web dev build). */
   google?: { linked: boolean; onLink: () => Promise<GoogleLink>; onSwitch: () => Promise<void> };
+  /** Reopens the ad consent choices; only where the consent rules ask for it. */
+  onAdPrivacy?: () => Promise<void>;
 };
 
-export function openSettings({ playerId, server, onServer, onDelete, google }: SettingsActions): void {
+export function openSettings({ playerId, server, onServer, onDelete, google, onAdPrivacy }: SettingsActions): void {
   if (document.querySelector('.name-dialog')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog';
@@ -109,7 +111,20 @@ export function openSettings({ playerId, server, onServer, onDelete, google }: S
   row.append(close);
   box.append(title, id);
   if (google) box.append(googleBtn, googleNote);
-  box.append(sound, music, srv, del, row);
+  box.append(sound, music);
+  if (onAdPrivacy) {
+    const privacy = document.createElement('button');
+    privacy.type = 'button';
+    privacy.style.width = '100%';
+    privacy.style.marginBottom = '10px';
+    privacy.textContent = 'Ad privacy choices';
+    privacy.addEventListener('click', () => {
+      wrap.remove();
+      void onAdPrivacy().catch(() => undefined);
+    });
+    box.append(privacy);
+  }
+  box.append(srv, del, row);
   wrap.append(box);
   document.body.append(wrap);
   const done = () => wrap.remove();

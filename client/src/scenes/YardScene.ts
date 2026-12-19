@@ -17,6 +17,7 @@ import { AccMeta, Slot, accKey, loadAccessorySprites, placeOnFrame, preloadAcces
 import type { CatMeta } from '../catSprite';
 import { Pt, YardLayout, variantKey, yardLayout } from '../yardLayout';
 import * as sfx from '../sfx';
+import { adPrivacyRequired, offerAd, rewardText, showAdPrivacyOptions, watchAd } from '../ads';
 
 const W = 390;
 const H = 844;
@@ -28,6 +29,8 @@ const FOODS = ['food_common', 'food_uncommon', 'food_rare', 'food_epic', 'food_l
 const TOYS = ['toy_yarn', 'toy_mouse', 'toy_bell_ball', 'toy_box', 'toy_feather', 'toy_scratch_post'];
 const BEDS = ['bed_common', 'bed_uncommon', 'bed_rare', 'bed_epic', 'bed_legendary'];
 const TICK_MS = 8000;
+const TRAY_BUTTONS_Y = 694;
+const FOOD_CARD = { top: 738, h: 100 };
 // The front fences + gate (assets/yard/front_*.webp) are drawn over everything inside the yard.
 const FRONT_DEPTH = 2000;
 const HUD_DEPTH = 5000;
@@ -131,15 +134,17 @@ export class YardScene extends Phaser.Scene {
       return o;
     };
     hud(this.add.rectangle(W / 2, 34, W - 24, 44, 0xfff8ec, 0.92).setStrokeStyle(2, 0xe0c9a6), HUD_DEPTH);
-    hud(this.add.image(34, 24, 'pickup_coin').setScale(0.7));
-    this.goldText = hud(this.text(58, 34, '…', 22).setOrigin(0, 0.5));
+    hud(this.add.image(34, 17, 'pickup_coin').setScale(0.62)); // the coin sits high in its sprite: level with the number
+    this.goldText = hud(this.text(64, 34, '…', 22).setOrigin(0, 0.5));
     const gear = hud(this.text(W - 34, 34, '⚙', 24));
-    gear.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+    gear.setInteractive({ useHandCursor: true }).on('pointerdown', async () => {
       if (!this.state) {
         void this.changeServer();
         return;
       }
+      const adPrivacy = this.state.ads ? await adPrivacyRequired().catch(() => false) : false;
       openSettings({
+        onAdPrivacy: adPrivacy ? showAdPrivacyOptions : undefined,
         playerId: this.state.player.id,
         server: serverAddress(),
         onServer: () => void this.changeServer(),
@@ -176,7 +181,7 @@ export class YardScene extends Phaser.Scene {
           : undefined,
       });
     });
-    this.hint = hud(this.text(W / 2, 652, 'Waiting for a visitor…', 16));
+    this.hint = hud(this.text(W / 2, 640, 'Waiting for a visitor…', 16));
     this.tray = this.add.container(0, 0).setDepth(HUD_DEPTH + 1).setScrollFactor(0);
 
     // Browsers start audio only after a gesture.
@@ -499,6 +504,29 @@ export class YardScene extends Phaser.Scene {
       await this.refresh().catch(() => undefined);
       this.claiming = false;
       this.drawGifts();
+    }
+    const double = this.state.ads?.gift_double;
+    if (double && double.left > 0 && double.gold > 0) {
+      this.time.delayedCall(900, async () => {
+        if (await offerAd('Double the gifts?', `Watch a short video and get the ${double.gold} gold once more.`, `▶ +${double.gold} 🪙`)) {
+          this.hint.setText(await this.watchAd('gift_double'));
+        }
+      });
+    }
+  }
+
+  /** Plays one opt-in rewarded video; returns a line for the player. */
+  private async watchAd(placement: 'gold' | 'gift_double' | 'token' | 'visit_double', visitId?: number): Promise<string> {
+    sfx.tap();
+    try {
+      const res = await watchAd(this.api, placement, visitId);
+      if (typeof res === 'string') return res;
+      if (res.status === 'granted') sfx.coin();
+      return rewardText(res);
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      await this.refresh().catch(() => undefined);
     }
   }
 
@@ -910,6 +938,7 @@ export class YardScene extends Phaser.Scene {
         if (owned === 0) await this.api.buy(slug, 1);
         await this.api.place(slug, tile.x, tile.y);
       }),
+      onWatchGold: () => this.watchAd('gold'),
       onExpand: (side) => attempt(async () => {
         await this.api.expand(side);
         this.hint.setText(side === 'left' ? 'A new bowl! One more cat can visit at once.' : 'A new bed spot with a Cozy box!\nAnother cat can move in now.');
@@ -924,7 +953,11 @@ export class YardScene extends Phaser.Scene {
   private drawCraftButton() {
     return this.pillButton(W / 2, 'Make', 'icon:hat_beanie', 0.3, () => {
       sfx.tap();
-      openCraft(this.api, () => void this.refresh());
+      openCraft(this.api, () => void this.refresh(), {
+        left: () => this.state.ads?.token.left ?? 0,
+        daily: () => this.state.ads?.token.daily ?? 0,
+        watch: () => this.watchAd('token'),
+      });
     });
   }
 
@@ -943,7 +976,7 @@ export class YardScene extends Phaser.Scene {
     const icon = this.add.image(-30, -2, iconKey).setScale(iconScale);
     const label = this.add.text(10, -1, text, { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
     label.setShadow(0, 1, '#a85a36', 2);
-    const btn = this.add.container(x, 712, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
+    const btn = this.add.container(x, TRAY_BUTTONS_Y, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => this.tweens.add({ targets: btn, scale: 0.93, yoyo: true, duration: 80 }));
     btn.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.getDistance() < TAP_SLOP && this.time.now - this.lastPinch > 300) onClick();
@@ -973,13 +1006,17 @@ export class YardScene extends Phaser.Scene {
     this.tray.removeAll(true);
     const target = this.selectedVisitor();
     const waiting = !!target && !target.busy;
-    const panel = this.add.rectangle(W / 2, 760, W - 24, 132, 0xfff8ec, 0.95).setStrokeStyle(2, 0xe0c9a6);
+    // Owner 2026-12-19: Album/Make/Shop float on their own row; the food card below has room to breathe.
+    const panel = this.add.graphics();
+    panel.fillStyle(0xe0c9a6, 0.6).fillRoundedRect(14, FOOD_CARD.top + 3, W - 28, FOOD_CARD.h, 20);
+    panel.fillStyle(0xfff8ec, 0.96).fillRoundedRect(12, FOOD_CARD.top, W - 24, FOOD_CARD.h, 20);
+    panel.lineStyle(2, 0xe0c9a6, 1).strokeRoundedRect(12, FOOD_CARD.top, W - 24, FOOD_CARD.h, 20);
     this.tray.add(panel);
     const owned = FOODS.map((slug) => ({ slug, count: this.state.inventory.find((i) => i.item === slug)?.count ?? 0 }));
     owned.forEach(({ slug, count }, i) => {
       const x = 50 + i * 72;
-      const btn = this.add.image(x, 752, slug).setScale(0.3).setAlpha(count > 0 ? 1 : 0.35);
-      const label = this.text(x, 802, `×${count}`, 15);
+      const btn = this.add.image(x, FOOD_CARD.top + 30, slug).setScale(0.3).setAlpha(count > 0 ? 1 : 0.35);
+      const label = this.text(x, FOOD_CARD.top + 78, `×${count}`, 15);
       if (waiting && count > 0) btn.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.feed(slug));
       this.tray.add([btn, label]);
     });
@@ -1159,6 +1196,7 @@ export class YardScene extends Phaser.Scene {
       const plus = this.text(coin.x, coin.y - 20, `+${res.collected}`, 20).setDepth(6000);
       this.tweens.add({ targets: plus, y: plus.y - 40, alpha: 0, duration: 900, onComplete: () => plus.destroy() });
       coin.destroy();
+      if (res.double) this.offerCoinDouble(coin.x, coin.y, res.double.visit_id, res.double.gold);
       await this.refresh(); // the server settles a cat waiting for a bed on collect
       await this.leave(v);
     } catch (e) {
@@ -1166,6 +1204,36 @@ export class YardScene extends Phaser.Scene {
     } finally {
       v.collecting = false;
     }
+  }
+
+  /**
+   * Owner idea 2026-12-19: after a rare cat's coin, a small "▶ x2" chip floats there for a few seconds.
+   * No dialog and nothing to dismiss: ignoring it is the default (opt-in rewarded videos only).
+   */
+  private coinChip: Phaser.GameObjects.Container | null = null;
+
+  private offerCoinDouble(x: number, y: number, visitId: number, gold: number) {
+    this.coinChip?.destroy(); // one offer at a time: the newest coin
+    x = Phaser.Math.Clamp(x, 50, W - 50);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x4f8f5c, 1).fillRoundedRect(-40, -13, 80, 30, 15);
+    bg.fillStyle(0x6fae7a, 1).fillRoundedRect(-40, -16, 80, 30, 15);
+    const label = this.text(0, -1, `▶ +${gold} 🪙`, 15).setColor('#ffffff').setFontStyle('bold');
+    const chip = this.add.container(x, y - 52, [bg, label]).setDepth(6100).setSize(84, 34).setInteractive({ useHandCursor: true });
+    this.coinChip = chip;
+    chip.setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: chip, scale: 1, alpha: 1, duration: 220, ease: 'Back.out' });
+    const remove = () => {
+      if (!chip.active) return;
+      this.tweens.add({ targets: chip, alpha: 0, duration: 250, onComplete: () => chip.destroy() });
+    };
+    const timer = this.time.delayedCall(5000, remove);
+    chip.once('pointerup', async () => {
+      timer.remove();
+      chip.destroy();
+      const msg = await this.watchAd('visit_double', visitId);
+      this.hint.setText(msg);
+    });
   }
 
   /** A visitor goes home, or moves into its bed when it has just bonded. */

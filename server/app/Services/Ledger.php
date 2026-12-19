@@ -13,7 +13,7 @@ use InvalidArgumentException;
 /** The only place balances change. Every change writes a ledger row. */
 class Ledger
 {
-    public const CURRENCIES = ['gold', 'paid'];
+    public const CURRENCIES = ['gold']; // no paid currency (owner 2026-12-19)
 
     public function credit(User $user, string $currency, int $amount, string $reason, ?Model $source = null): LedgerEntry
     {

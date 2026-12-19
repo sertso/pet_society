@@ -12,7 +12,7 @@ class Wallet extends Model
 
     protected function casts(): array
     {
-        return ['gold' => 'integer', 'paid' => 'integer'];
+        return ['gold' => 'integer'];
     }
 
     public function user(): BelongsTo

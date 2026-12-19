@@ -10,6 +10,6 @@ class Item extends Model
 
     protected function casts(): array
     {
-        return ['odds_bonus' => 'array', 'tier' => 'integer', 'gold_price' => 'integer', 'paid_price' => 'integer'];
+        return ['odds_bonus' => 'array', 'tier' => 'integer', 'gold_price' => 'integer'];
     }
 }

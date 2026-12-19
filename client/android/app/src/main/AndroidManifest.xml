@@ -25,6 +25,11 @@
 
         </activity>
 
+        <!-- AdMob app id (rewarded videos, behind the server's ADS_ENABLED flag). Google's demo id until the real one exists. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="@string/admob_app_id" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

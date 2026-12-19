@@ -13,8 +13,8 @@ Cozy 2.5D mobile cat game. Laravel API (server-authoritative) + Phaser/TypeScrip
 - Server decides all randomness, currency and bonding. The client never sends amounts.
 - Every currency change goes through the ledger service; no direct balance writes.
 - Balance numbers live in config/DB, never hard-coded in logic.
-- Paid currency never buys random outcomes. Food and toys are gold-only. Ads are opt-in rewarded only.
-- Billing and ads stay behind feature flags, off, until the owner approves.
+- No paid currency or purchases (no Play merchant in Georgia); income is opt-in rewarded ads only. Food and toys are gold-only.
+- Ads stay behind the ADS_ENABLED flag, off, until the owner approves.
 - No player chat, no free text visible to others except filtered cat names.
 - Secrets never in code or chat; use env vars and GitHub Secrets. Never edit `.env` (a hook blocks it); edit `.env.example`.
 

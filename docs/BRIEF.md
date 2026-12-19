@@ -20,13 +20,11 @@ Full game design: [GAME_DESIGN.md](GAME_DESIGN.md). Owner-facing Georgian concep
 - **Package id:** `com.porchlings.app` (fixed once the Play app is created; never changes)
 
 ## 3. Business model (FIXED)
-- Free to play. Two currencies: **gold** (earned) and a **paid currency** (bought in store; name TBD).
-- Paid currency never buys a random outcome. Cat food and toys (which affect which cats come) are **gold-only**.
-- Paid currency buys: beds, clothes, accessories, decor, yard expansion. Never converts to gold.
-- **Ads:** rewarded only, opt-in ("watch an ad, get X gold"), daily cap. No interstitials, no banners, never forced.
-- **Cosmetic subscription (Cat Club):** daily paid currency + monthly cosmetics; never better odds or advantage.
-- Purchases only through Google Play Billing / StoreKit. Billing and ads are built from the start behind feature flags, **off** until the owner approves launch.
-- Prices: TBD (owner decides).
+- Free to play. One currency: **gold**, earned in play and from rewarded videos. **No paid currency, no in-app purchases, no subscription** (owner 2026-12-19: Google Play merchant accounts are not available in Georgia).
+- **Income = ads only.** Rewarded, opt-in ("watch a video, get X"), daily caps. No interstitials, no banners, never forced.
+- Rewarded placements (balance in `config/porchlings.php` `ads`): gold (30 gold, 5/day), double the morning gift's gold (1/day), double a rare cat's coin (5/day), +1 blueprint token (3/day).
+- Reward granted only by the server after AdMob server-side verification (SSV). Ads stay behind the `ADS_ENABLED` flag, **off** until the owner approves launch.
+- If purchases become possible later, the old rules apply: real money never buys random outcomes, food and toys stay gold-only.
 
 ## 4. Scope
 **MVP**
@@ -34,10 +32,10 @@ Full game design: [GAME_DESIGN.md](GAME_DESIGN.md). Owner-facing Georgian concep
 2. 5 rarities and the cat album.
 3. Bonding, naming, beds (incl. bed blueprints up to Epic), fast first bond.
 4. Shop: food, beds, toys, decor, clothes, yard expansion.
-5. Opt-in rewarded ads for gold (flagged off until approved).
+5. Opt-in rewarded videos for gold, a doubled morning gift and blueprint tokens (flagged off until approved).
 6. Blueprints with one mini-game (yarn untangling), petting, leave-warning notification, Cat-sitter token, morning gift, favorite toy.
 
-**Later:** friend yard visits, friend gifts, preset reactions left on a friend's yard; paid currency sales + Cat Club; cat personality; more mini-games; iOS; more languages.
+**Later:** friend yard visits, friend gifts, preset reactions left on a friend's yard; cat personality; more mini-games; iOS; more languages.
 
 **Never:** chat between players; real money buying random outcomes; forced ads; characters, names or style from other games; mentioning future plans in user-facing text before they ship.
 
@@ -48,14 +46,14 @@ Full game design: [GAME_DESIGN.md](GAME_DESIGN.md). Owner-facing Georgian concep
 ## 6. Tech
 - Server: Laravel 13, PHP 8.3, MySQL, Redis, Sanctum tokens. Server-authoritative economy and RNG. Local dev on Laragon (Windows 11).
 - Client: Phaser + TypeScript, isometric, wrapped with Capacitor (Android, later iOS).
-- Ads: Google AdMob rewarded with server-side verification. Billing: Play Billing / StoreKit with server verification.
+- Ads: Google AdMob rewarded with server-side verification. No billing (no merchant account).
 - Notifications: Capacitor Local Notifications.
 - Hosting: Laravel Cloud or Forge + VPS with auto-deploy on merge to main (TBD by cost). Errors: Sentry.
 - Sign-in: guest first, then link Google (Android OAuth client from day 1); Sign in with Apple on iOS.
 
 ## 7. Legal and platform
 - Store **target audience 13+** (FIXED). Content rating expected ~3+/PEGI 3 (IARC). Store listing must not target children.
-- Data collected: account id, Google account (optional), ad id (with consent), purchases, crash logs. Feeds Privacy Policy and Play Data safety.
+- Data collected: account id, Google account (optional), ad id (with consent, via AdMob/UMP), crash logs. Feeds Privacy Policy and Play Data safety.
 - No copyrighted content. Cat names entered by players pass a profanity filter.
 - Lawyer check: optional, before public launch.
 

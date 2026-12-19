@@ -130,7 +130,7 @@ return [
         'bowls' => 1,      // visitors at the same time
     ],
 
-    // Yard expansion (gold; paid currency stays off until billing is approved). Never changes odds.
+    // Yard expansion (gold). Never changes odds.
     // Owner 2026-12-19: each side grows up to 3 times. Left: +1 food bowl per step. Right: +1 bed
     // spot per step, which comes with a Cozy box (1 bed spot = 1 resident; better beds are swapped in).
     'expansion' => [
@@ -175,6 +175,27 @@ return [
         'lines' => 5,              // 5 lines -> 10 yarn balls, 15 strands
         'min_node_gap' => 0.03,    // balls closer than this (unit square) count as overlapping
         'min_edge_gap' => 0.012,   // a ball this close to a strand it doesn't belong to counts as touching
+    ],
+
+    // Rewarded ads (the only income: owner 2026-12-19, no paid currency). Opt-in only, daily caps,
+    // reward granted by the server after AdMob's server-side verification (SSV) callback.
+    // Off until the owner approves (CLAUDE.md). ADS_FAKE grants without SSV: test servers only.
+    'ads' => [
+        'enabled' => (bool) env('ADS_ENABLED', false),
+        'fake' => (bool) env('ADS_FAKE', false),
+        'pending_minutes' => 30,   // an ad started but not verified within this time is dropped
+        'verifier_keys_url' => 'https://www.gstatic.com/admob/reward/verifier-keys.json',
+        // Our rewarded ad unit ids (ca-app-pub-<publisher>/<unit>, comma-separated). Callbacks for any
+        // other unit are ignored, so nothing is granted until this is set.
+        'ad_units' => array_values(array_filter(explode(',', (string) env('ADMOB_REWARDED_AD_UNITS', '')))),
+        'placements' => [
+            'gold' => ['daily' => 5, 'gold' => 30],   // "watch an ad, get 30 gold"
+            'gift_double' => ['daily' => 1],          // gold of today's morning gift once more
+            'token' => ['daily' => 3],                // +1 blueprint token, on top of the mini-game cap
+            // Owner idea 2026-12-19: double a cat's coin right after collecting it. Offered only for these
+            // rarities (a Common's 2-3 gold is not worth a video) and only for a short while after collect.
+            'visit_double' => ['daily' => 5, 'rarities' => ['rare', 'epic', 'legendary'], 'minutes' => 5],
+        ],
     ],
 
     'wallet' => [
