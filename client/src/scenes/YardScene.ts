@@ -58,7 +58,7 @@ export class YardScene extends Phaser.Scene {
         playerId: this.state.player.id,
         onDelete: async () => {
           await this.api.deleteAccount();
-          this.api.forgetSession();
+          this.time.removeAllEvents();
           window.location.reload(); // starts over as a new guest
         },
       });
@@ -216,7 +216,7 @@ export class YardScene extends Phaser.Scene {
         await this.leave(); // ignored for too long: walks away
       }
     } catch (e) {
-      if (!(e instanceof ApiError)) this.hint.setText('Connection lost…');
+      if (!(e instanceof ApiError) || e.code === 'offline') this.hint.setText('Connection lost…');
     } finally {
       this.ticking = false;
     }

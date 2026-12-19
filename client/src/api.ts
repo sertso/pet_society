@@ -32,6 +32,8 @@ export class ApiError extends Error {
 
 export class Api {
   private token: string | null = localStorage.getItem(TOKEN_KEY);
+  /** Set once the account is being deleted: no request may create a new guest after that. */
+  private closed = false;
 
   async ensureSession(): Promise<void> {
     if (this.token) return;
@@ -44,7 +46,19 @@ export class Api {
   tick() { return this.request<{ visit: Visit | null }>('POST', '/yard/tick'); }
   feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
   collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
-  deleteAccount() { return this.request<{ deleted: boolean }>('DELETE', '/account', { confirm: 'DELETE' }); }
+  async deleteAccount(): Promise<void> {
+    this.closed = true;
+    try {
+      await this.request<{ deleted: boolean }>('DELETE', '/account', { confirm: 'DELETE' });
+    } catch (e) {
+      // 401: the account behind this token is already gone. Anything else: keep playing.
+      if (!(e instanceof ApiError && e.status === 401)) {
+        this.closed = false;
+        throw e;
+      }
+    }
+    this.forgetSession();
+  }
   forgetSession() {
     this.token = null;
     localStorage.removeItem(TOKEN_KEY);
@@ -55,16 +69,22 @@ export class Api {
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
   private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
-    const res = await fetch(BASE + path, {
-      method,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (res.status === 401 && this.token && !retried) {
+    if (this.closed && path !== '/account') throw new ApiError(0, 'closed', 'Account deleted.');
+    let res: Response;
+    try {
+      res = await fetch(BASE + path, {
+        method,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError(0, 'offline', 'No connection. Please try again.');
+    }
+    if (res.status === 401 && this.token && !retried && !this.closed) {
       // Token lost on the server (e.g. fresh database): start a new guest session.
       this.token = null;
       localStorage.removeItem(TOKEN_KEY);

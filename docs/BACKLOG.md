@@ -21,7 +21,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 14. Rewarded ads with SSV (flag off).
 15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker). Release blockers found 2026-12-19:
     - ~~In-app Settings: delete account + Player ID~~ DONE 2026-12-19 (gear icon, two-tap confirm).
-    - Public web page for deletion requests; URL into Play Console.
+    - Public web page for deletion requests; URL into Play Console. A Player ID alone is not proof of ownership: verify by Google sign-in, or by a code shown in the app's Settings. Guests who lost the app have no other data path; say so in the privacy policy.
     - Privacy policy (in app + Console): account id / Google sub, gameplay data, cat names, retention, deletion, contact.
     - Data safety: User IDs, App interactions, Other user-generated content: collected, not shared; encrypted in transit; deletion supported.
     - Keep listing/art clearly 13+ (Play may review cozy games as child-directed).

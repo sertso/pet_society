@@ -36,8 +36,7 @@ export function openSettings({ playerId, onDelete }: SettingsActions): void {
     del.disabled = true;
     del.textContent = 'Deleting…';
     try {
-      await onDelete();
-      done();
+      await onDelete(); // reloads the page; keep the dialog until then
     } catch (e) {
       del.disabled = false;
       armed = false;
