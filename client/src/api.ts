@@ -15,7 +15,10 @@ export type GameState = {
   wallet: { gold: number; paid: number };
   inventory: { item: string; count: number }[];
   yard: { id: number; item: string; x: number; y: number }[];
-  cats: { cat: string; bonding: number; status: string; name: string | null }[];
+  cats: { cat: string; bonding: number; status: 'visitor' | 'bonded' | 'left'; name: string | null; bed: string | null }[];
+  sitter_tokens: number;
+  decay: { periods: number; sitter_used: number; left: string[] };
+  leave_warning: { cat: string; name: string } | null;
   visit: Visit | null;
   catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[] };
 };
@@ -40,6 +43,9 @@ export class Api {
   tick() { return this.request<{ visit: Visit | null }>('POST', '/yard/tick'); }
   feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
   collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
+  updateCat(cat: string, changes: { name?: string; bed?: string | null }) {
+    return this.request<{ cat: string; name: string | null; bed: string | null; bonding: number }>('PATCH', `/cats/${encodeURIComponent(cat)}`, changes);
+  }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
   private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {

@@ -48,3 +48,14 @@ Artisan::command('porchlings:simulate {--players=1000} {--days=30} {--visits-per
         $this->line(str_pad($key, 28).$fmt($x));
     }
 })->purpose('Balance simulation of virtual players using config/porchlings.php');
+
+Illuminate\Support\Facades\Artisan::command('porchlings:dev-bond {cat}', function (string $cat) {
+    $user = App\Models\User::latest('id')->firstOrFail();
+    $catModel = App\Models\Cat::where('slug', $cat)->firstOrFail();
+    App\Models\PlayerCat::updateOrCreate(
+        ['user_id' => $user->id, 'cat_id' => $catModel->id],
+        ['bonding' => 10, 'status' => 'bonded', 'visits_count' => 10],
+    );
+    $user->forceFill(['last_fed_at' => $user->last_fed_at ?? now()])->save();
+    $this->info("{$catModel->name} now lives in user {$user->id}'s yard.");
+})->purpose('Dev only: make a cat bonded for the latest user');

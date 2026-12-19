@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Api, ApiError, GameState, Visit } from '../api';
 import { CatActor, loadCat } from '../catSprite';
+import { askName } from '../nameDialog';
 import { ITEM, ITEM_PX_PER_UNIT, YARD, YARD_PX_PER_UNIT, project } from '../iso';
 
 const W = 390;
@@ -12,6 +13,8 @@ const BG_CENTER = { x: W / 2, y: 360 };
 const BOWL = { x: -0.3, y: -0.9 };
 const EAT_SPOT = { x: -0.3, y: -0.32 };
 const GATE_PATH = [{ x: 3.7, y: -0.6 }, { x: 2.85, y: -0.6 }, { x: 0.7, y: -0.5 }, EAT_SPOT];
+// Where cats that live in the yard rest (world units, see art/blender/yard_test_scene.py).
+const RESIDENT_SPOTS = [{ x: -1.4, y: 1.3 }, { x: 0.6, y: 1.6 }, { x: -2.2, y: -0.6 }, { x: 1.6, y: 0.4 }, { x: -1.2, y: -1.9 }, { x: 2.2, y: -1.8 }];
 const FOODS = ['food_common', 'food_uncommon', 'food_rare', 'food_epic', 'food_legendary'];
 const TICK_MS = 8000;
 
@@ -27,6 +30,7 @@ export class YardScene extends Phaser.Scene {
   private tray!: Phaser.GameObjects.Container;
   private hint!: Phaser.GameObjects.Text;
   private coin: Phaser.GameObjects.Image | null = null;
+  private residents = new Map<string, { actor: CatActor; label: Phaser.GameObjects.Text }>();
 
   constructor() {
     super('yard');
@@ -50,9 +54,25 @@ export class YardScene extends Phaser.Scene {
     try {
       await this.api.ensureSession();
       await this.refresh();
+      if (this.state.decay.left.length) {
+        const names = this.state.decay.left.map((slug) => this.catName(slug)).join(', ');
+        this.hint.setText(`${names} missed you and moved on.\nFeed visitors daily to keep your cats.`);
+      }
       if (this.state.visit && this.state.visit.status !== 'collected') await this.showVisitor(this.state.visit, true);
     } catch (e) {
       this.hint.setText('Cannot reach the server.\n' + (e as Error).message);
+    }
+    if (import.meta.env.DEV) {
+      // Test hook for scripts/screenshots-residents.mjs (dev builds only).
+      (window as unknown as { __porchlings: unknown }).__porchlings = {
+        residentLabel: () => {
+          const r = this.residents.values().next().value;
+          if (!r) return null;
+          const scale = this.scale.displayScale;
+          const bounds = this.game.canvas.getBoundingClientRect();
+          return { x: bounds.left + r.label.x / scale.x, y: bounds.top + r.label.y / scale.y };
+        },
+      };
     }
     this.time.addEvent({ delay: TICK_MS, loop: true, callback: () => void this.tick() });
   }
@@ -79,6 +99,58 @@ export class YardScene extends Phaser.Scene {
     this.state = await this.api.state();
     this.goldText.setText(String(this.state.wallet.gold));
     this.drawTray();
+    await this.syncResidents();
+  }
+
+  private catName(slug: string) {
+    const own = this.state.cats.find((c) => c.cat === slug)?.name;
+    return own ?? this.state.catalog.cats.find((c) => c.slug === slug)?.name ?? slug;
+  }
+
+  /** Bonded cats live in the yard: one resting spot each, tap to name. */
+  private async syncResidents() {
+    const bonded = this.state.cats.filter((c) => c.status === 'bonded').map((c) => c.cat);
+    for (const [slug, r] of this.residents) {
+      if (!bonded.includes(slug)) {
+        r.actor.destroy();
+        r.label.destroy();
+        this.residents.delete(slug);
+      }
+    }
+    for (const slug of bonded) {
+      const existing = this.residents.get(slug);
+      if (existing) {
+        existing.label.setText(this.catName(slug));
+        continue;
+      }
+      const spot = RESIDENT_SPOTS[this.residents.size % RESIDENT_SPOTS.length];
+      let meta;
+      try {
+        meta = await loadCat(this, slug);
+      } catch {
+        continue; // art not in this build
+      }
+      if (this.residents.has(slug)) continue; // added by a parallel refresh
+      const actor = new CatActor(this, slug, meta, this.toScreen, YARD_PX_PER_UNIT * BG_SCALE, spot.x, spot.y);
+      actor.play('sleep', 'S');
+      const p = this.toScreen(spot.x, spot.y);
+      const label = this.text(p.x, p.y + 12, this.catName(slug), 13).setDepth(4500).setBackgroundColor('#fff8ecd0').setPadding(5, 2, 5, 2);
+      actor.sprite.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
+      label.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
+      this.residents.set(slug, { actor, label });
+    }
+  }
+
+  private async rename(slug: string) {
+    if (this.busy) return;
+    const name = await askName(this.catName(slug));
+    if (!name) return;
+    try {
+      await this.api.updateCat(slug, { name });
+      await this.refresh();
+    } catch (e) {
+      this.hint.setText((e as Error).message);
+    }
   }
 
   private drawTray() {
