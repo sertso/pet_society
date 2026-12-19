@@ -278,6 +278,15 @@ export class YardScene extends Phaser.Scene {
     this.drawBeds();
     this.drawGifts();
     // Serialise syncs so a slow atlas load never acts on older state.
+    // A sleeping cat whose bed moved or went away wakes up soon instead of floating where it was.
+    for (const r of this.residents.values()) {
+      if (!r.inBed || r.busy || r.dead) continue;
+      const pose = this.bedPose(r.slug);
+      if (!pose || Math.abs(pose.at.x - r.actor.wx) > 0.05 || Math.abs(pose.at.y - r.actor.wy) > 0.05) {
+        r.timer?.remove();
+        this.scheduleIdle(r, 300);
+      }
+    }
     this.residentSync = this.residentSync.then(() => this.syncResidents()).catch(() => undefined);
     await this.residentSync;
   }
@@ -453,6 +462,8 @@ export class YardScene extends Phaser.Scene {
     if (r.dead) return;
     r.actor.play('trot', 'S');
     await r.actor.hop({ x: r.actor.wx + BED_APPROACH.x, y: r.actor.wy + BED_APPROACH.y }, 0);
+    if (r.dead) return;
+    r.actor.place(r.actor.wx, r.actor.wy, 0); // never left half-lifted by a stopped hop
     r.inBed = false;
   }
 
@@ -535,7 +546,7 @@ export class YardScene extends Phaser.Scene {
   private async walkAway(r: Resident) {
     this.stopZ(r);
     r.dead = true;
-    r.actor.lift = 0;
+    r.actor.place(r.actor.wx, r.actor.wy, 0);
     r.inBed = false;
     r.timer?.remove();
     r.timer = null;
@@ -571,7 +582,7 @@ export class YardScene extends Phaser.Scene {
     try {
       // A cat that moved to another bed spot, or does anything but sleep, gets out of bed first.
       const pose = this.bedPose(r.slug);
-      const moved = !!pose && (Math.abs(pose.at.x - r.actor.wx) > 0.05 || Math.abs(pose.at.y - r.actor.wy) > 0.05);
+      const moved = !pose || Math.abs(pose.at.x - r.actor.wx) > 0.05 || Math.abs(pose.at.y - r.actor.wy) > 0.05;
       if (r.inBed && (action !== 'sleep' || moved)) await this.leaveBed(r);
       if (r.dead) return;
       if (action === 'sleep' && r.inBed) {
