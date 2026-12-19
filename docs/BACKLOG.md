@@ -16,7 +16,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 9. Bonded cats: naming (profanity filter), beds, wrong-bed decay, daily decay by rarity, leaving, Cat-sitter tokens. Server DONE 2026-12-19 (PATCH /cats/{cat}, lazy decay on /state). Client: bonded cats sleep in the yard and can be named (DONE). Left: bed picker screen, replace the starter name blocklist with a maintained multi-language list, way to regain bonding (open question in GAME_DESIGN).
 10. Album with silhouettes and favorite-toy hints.
 11. Shop + inventory + placing items; yard expansion.
-12. Morning gift; petting; leave-warning local notification.
+12. Morning gift; petting. Leave-warning local notification DONE 2026-12-19 (client/src/leaveWarning.ts, native only, inexact; asks permission when the first cat bonds).
 13. Blueprints + yarn-untangling mini-game + bed blueprints.
 14. Rewarded ads with SSV (flag off).
 15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker). Release blockers found 2026-12-19:

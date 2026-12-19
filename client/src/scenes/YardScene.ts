@@ -3,6 +3,7 @@ import { Api, ApiError, GameState, Visit } from '../api';
 import { CatActor, loadCat } from '../catSprite';
 import { askName } from '../nameDialog';
 import { openSettings } from '../settingsDialog';
+import { LeaveWarning } from '../leaveWarning';
 import { ITEM, ITEM_PX_PER_UNIT, YARD, YARD_PX_PER_UNIT, project } from '../iso';
 
 const W = 390;
@@ -34,6 +35,7 @@ export class YardScene extends Phaser.Scene {
   private residents = new Map<string, { actor: CatActor; label: Phaser.GameObjects.Text }>();
   private residentSync: Promise<void> = Promise.resolve();
   private renaming = false;
+  private leaveWarning = new LeaveWarning();
 
   constructor() {
     super('yard');
@@ -121,6 +123,8 @@ export class YardScene extends Phaser.Scene {
   private async refresh() {
     this.state = await this.api.state();
     this.goldText.setText(String(this.state.wallet.gold));
+    this.leaveWarning.update(this.state.leave_warning);
+    if (this.state.cats.some((c) => c.status === 'bonded')) void this.leaveWarning.askOnce();
     this.drawTray();
     // Serialise syncs so a slow atlas load never acts on older state.
     this.residentSync = this.residentSync.then(() => this.syncResidents()).catch(() => undefined);
