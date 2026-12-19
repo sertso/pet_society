@@ -35,3 +35,15 @@ it('still renders without a contact email', function () {
 it('sets no cookies on the public pages', function () {
     $this->get('/privacy')->assertOk()->assertCookieMissing('laravel_session')->assertCookieMissing('XSRF-TOKEN');
 });
+
+it('keeps the public pages out of the web middleware group', function () {
+    $middleware = app('router')->getRoutes()->getByName('privacy')->gatherMiddleware();
+
+    expect($middleware)->not->toContain('web')
+        ->and(app('router')->gatherRouteMiddleware(app('router')->getRoutes()->getByName('privacy')))
+        ->not->toContain(\Illuminate\Session\Middleware\StartSession::class);
+});
+
+it('always has a contact email in the default config', function () {
+    expect(config('porchlings.legal.contact_email'))->not->toBeEmpty();
+});

@@ -210,7 +210,7 @@ return [
 
     // Public legal pages (/privacy, /delete-account). The contact email is shown publicly on both.
     'legal' => [
-        'contact_email' => env('PORCHLINGS_CONTACT_EMAIL', 'tsotnelomidze@gmail.com'), // owner chose 2026-12-19
+        'contact_email' => env('PORCHLINGS_CONTACT_EMAIL') ?: 'tsotnelomidze@gmail.com', // owner chose 2026-12-19; empty never hides it
         'policy_updated' => '2026-12-19',
     ],
 ];
