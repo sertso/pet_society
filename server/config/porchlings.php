@@ -187,7 +187,8 @@ return [
         'verifier_keys_url' => 'https://www.gstatic.com/admob/reward/verifier-keys.json',
         // Our rewarded ad unit ids (ca-app-pub-<publisher>/<unit>, comma-separated). Callbacks for any
         // other unit are ignored, so nothing is granted until this is set.
-        'ad_units' => array_values(array_filter(explode(',', (string) env('ADMOB_REWARDED_AD_UNITS', '')))),
+        'ad_units' => array_values(array_filter(explode(',', (string) env('ADMOB_REWARDED_AD_UNITS',
+            'ca-app-pub-6387020780570316/8794154151')))), // rewarded_main (public id)
         'placements' => [
             'gold' => ['daily' => 5, 'gold' => 30],   // "watch an ad, get 30 gold"
             'gift_double' => ['daily' => 1],          // gold of today's morning gift once more

@@ -4,6 +4,6 @@
     <string name="title_activity_main">Porchlings</string>
     <string name="package_name">com.porchlings.app</string>
     <string name="custom_url_scheme">com.porchlings.app</string>
-    <!-- Google's demo AdMob app id; replace with the Porchlings AdMob app id before release. -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- Porchlings AdMob app id (public; created by the owner 2026-12-19). -->
+    <string name="admob_app_id">ca-app-pub-6387020780570316~2556048861</string>
 </resources>
