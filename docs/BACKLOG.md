@@ -5,10 +5,10 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 ## P0: foundation
 1. (owner) Buy porchlings.com and porchlings.app; reserve @porchlings handles silently.
 2. (owner) Paste the project instructions into Claude project settings.
-3. Design: 2-3 mockups of the yard screen (style, palette, cat look) and an art-pipeline recommendation. Owner picks one. **Blocks all art work.**
+3. ~~Design + art pipeline~~ DONE 2026-12-19: owner approved toy-like 3D renders from code-built Blender (art/blender). 15 MVP cats, 19 shared animations, 26 yard items, hat overlay.
 4. Balance simulation script (1,000 virtual players) for odds, bonding, decay; report time to first Rare/Epic/Legendary/bonded cat. Tune config.
-5. Laravel 13 API skeleton: Sanctum guest auth, users/wallets/currency_ledger, config tables for cats and items, Pest setup, CI (GitHub Actions).
-6. Phaser + TS + Capacitor client skeleton: isometric yard scene, API client, Android build in CI.
+5. ~~Laravel 13 API skeleton~~ DONE (server/): guest auth, ledger, catalog from config, visits/feed/collect, shop, yard place, Pest, CI. Left: Google sign-in.
+6. Phaser + TS + Capacitor client skeleton: isometric yard scene + API client DONE (client/). Left: Capacitor Android project, Android build in CI, decide asset hosting (cat atlases ~2-3 MB each; Git LFS or download on demand).
 
 ## P1: MVP
 7. Visits: /yard/tick, rarity roll, cat walk-in, feed choice, gold drop and collect.

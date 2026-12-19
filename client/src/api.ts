@@ -1,0 +1,66 @@
+// Thin client for the Laravel API. The client never sends amounts, only ids/slugs.
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api/v1';
+const TOKEN_KEY = 'porchlings.token';
+
+export type Visit = {
+  id: number;
+  cat: string;
+  rarity: string;
+  status: 'arrived' | 'fed' | 'collected' | 'left';
+  bonding_change: number | null;
+  gold_left: number | null;
+};
+
+export type GameState = {
+  wallet: { gold: number; paid: number };
+  inventory: { item: string; count: number }[];
+  yard: { id: number; item: string; x: number; y: number }[];
+  cats: { cat: string; bonding: number; status: string; name: string | null }[];
+  visit: Visit | null;
+  catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[] };
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+export class Api {
+  private token: string | null = localStorage.getItem(TOKEN_KEY);
+
+  async ensureSession(): Promise<void> {
+    if (this.token) return;
+    const res = await this.request<{ token: string }>('POST', '/auth/guest', { locale: navigator.language.slice(0, 5) });
+    this.token = res.token;
+    localStorage.setItem(TOKEN_KEY, res.token);
+  }
+
+  state() { return this.request<GameState>('GET', '/state'); }
+  tick() { return this.request<{ visit: Visit | null }>('POST', '/yard/tick'); }
+  feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
+  collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
+  buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
+
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await fetch(BASE + path, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (res.status === 401 && this.token) {
+      // Token lost on the server (e.g. fresh database): start a new guest session.
+      this.token = null;
+      localStorage.removeItem(TOKEN_KEY);
+      await this.ensureSession();
+      return this.request<T>(method, path, body);
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, data.error ?? 'http_' + res.status, data.message ?? res.statusText);
+    return data as T;
+  }
+}

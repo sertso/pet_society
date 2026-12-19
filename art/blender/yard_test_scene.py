@@ -1,9 +1,10 @@
 import bpy, math, sys
 from mathutils import Vector
 
-OUT = sys.argv[sys.argv.index('--out')+1] if '--out' in sys.argv else '/home/user/blender/out.png'
+OUT = sys.argv[sys.argv.index('--out')+1] if '--out' in sys.argv else 'out.png'
 SAMPLES = int(sys.argv[sys.argv.index('--samples')+1]) if '--samples' in sys.argv else 48
 CLOSE = '--close' in sys.argv
+EMPTY = '--empty' in sys.argv  # yard background for the game: no cats, bowl, toys or coins
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -245,6 +246,15 @@ rig.rotation_euler = (0, 0, math.radians(28))
 rig.scale = (1.15, 1.15, 1.15)
 # corner cap to close the trim gap
 box('trimcap', (-2.85, 2.85, 2.46), (0.36, 0.36, 0.2), ROOF, 0.04)
+
+if EMPTY:
+    rig = bpy.data.objects.get('cat_rig')
+    drop = [o for o in bpy.data.objects if o.name.split('.')[0] in
+            ('sleepbody', 'sleephead', 'sleepearL', 'sleepearR', 'sleeptail', 'sleepeye',
+             'bowl', 'bowlin', 'kib', 'yarn', 'yarnw', 'yarnthread', 'coin')
+            or (rig is not None and (o == rig or o.parent == rig))]
+    for o in drop:
+        bpy.data.objects.remove(o, do_unlink=True)
 
 # --- camera: orthographic isometric
 bpy.ops.object.camera_add(location=(10, -10, 10*0.95))
