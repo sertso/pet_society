@@ -9,6 +9,8 @@ case "$APP_KEY" in
   "") echo "APP_KEY is not set" >&2; exit 1 ;;
   *) export APP_KEY="base64:$(php -r 'echo base64_encode(hash("sha256", getenv("APP_KEY"), true));')" ;;
 esac
+# Log where the database is (host only, never the password) to make setup problems visible.
+php -r '$u = getenv("DB_URL") ?: getenv("DATABASE_URL"); echo $u ? "database host: ".parse_url($u, PHP_URL_HOST)."\n" : "WARNING: DB_URL / DATABASE_URL is not set\n";'
 php artisan migrate --force
 php artisan db:seed --class=CatalogSeeder --force
 php artisan config:cache
