@@ -125,7 +125,6 @@ class CatCare
         return $pc;
     }
 
-    /** Puts a bed from the inventory under the cat; the old bed goes back to the inventory. */
     /** Which item type each dress-up slot takes. */
     public const SLOTS = ['head' => 'accessory', 'neck' => 'clothing'];
 
@@ -171,6 +170,7 @@ class CatCare
         }
     }
 
+    /** Puts a bed from the inventory under the cat; the old bed goes back to the inventory. */
     public function setBed(User $user, string $catSlug, ?string $bedSlug): PlayerCat
     {
         return DB::transaction(function () use ($user, $catSlug, $bedSlug) {

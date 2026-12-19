@@ -175,8 +175,8 @@ export class CatActor {
       const img = this.scene.add.image(this.sprite.x, this.sprite.y, accKey(item, body, 'S'));
       this.worn.set(slot, { item, body, img, rest });
     }
+    this.scene.events.off('postupdate', this.followWorn);
     if (this.worn.size) this.scene.events.on('postupdate', this.followWorn);
-    else this.scene.events.off('postupdate', this.followWorn);
     this.updateWorn();
   }
 

@@ -101,3 +101,30 @@ it('dresses a resident with owned items and gives them back when it leaves', fun
     // Visitors can't be dressed.
     ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'hat_beanie'])->assertStatus(422);
 });
+
+it('takes an item off with null and returns worn items when a cat leaves by decay', function () {
+    Carbon::setTestNow('2026-12-01 10:00:00');
+    $this->user->forceFill(['last_fed_at' => now()])->save();
+    $cat = Cat::where('rarity', 'common')->first();
+    $pc = ($this->bond)($cat->slug, 6.0);
+    app(\App\Services\Ledger::class)->credit($this->user, 'gold', 500, 'test');
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'hat_beanie'])->assertOk();
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'neck_collar'])->assertOk();
+
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'hat_beanie', 'neck' => 'neck_collar'])->assertOk();
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => 'hat_beanie'])->assertOk(); // same item: no-op
+    ($this->api)()->patchJson("/api/v1/cats/{$cat->slug}", ['head' => null])->assertOk()->assertJsonPath('head', null);
+    $inv = collect(($this->api)()->getJson('/api/v1/state')->json('inventory'))->pluck('count', 'item');
+    expect($inv['hat_beanie'])->toBe(1)->and($inv->has('neck_collar'))->toBeFalse();
+
+    Carbon::setTestNow('2026-12-02 11:00:00'); // one missed day: common -2 -> 4, below the leave threshold
+    $state = ($this->api)()->getJson('/api/v1/state')->assertOk();
+    $inv = collect($state->json('inventory'))->pluck('count', 'item');
+    expect($pc->fresh()->status)->toBe('left')
+        ->and($pc->fresh()->neck_item_id)->toBeNull()
+        ->and($inv['neck_collar'])->toBe(1);
+});
+
+it('refuses to sell clothes without enough gold', function () {
+    ($this->api)()->postJson('/api/v1/shop/buy', ['item' => 'hat_crown'])->assertStatus(422);
+});
