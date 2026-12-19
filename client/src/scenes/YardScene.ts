@@ -44,6 +44,7 @@ export class YardScene extends Phaser.Scene {
   private bowls: Phaser.GameObjects.Image[] = [];
   private visitors = new Map<number, Visitor>();
   private arriving = new Set<number>();
+  private departed = new Set<number>();
   private selected: number | null = null;
   private ticking = false;
   private goldText!: Phaser.GameObjects.Text;
@@ -383,7 +384,7 @@ export class YardScene extends Phaser.Scene {
       }),
       onExpand: (side) => attempt(async () => {
         await this.api.expand(side);
-        this.hint.setText(side === 'left' ? 'A second bowl! Two cats can visit at once.' : 'More room! Up to 6 more cats can live here.');
+        this.hint.setText(side === 'left' ? 'A second bowl! Two cats can visit at once.' : 'More room! More cats can live here now.');
       }),
     });
   }
@@ -459,7 +460,7 @@ export class YardScene extends Phaser.Scene {
       const { visits } = await this.api.tick();
       const ids = new Set(visits.map((v) => v.id));
       for (const v of visits) {
-        if (!this.visitors.has(v.id) && !this.arriving.has(v.id)) void this.showVisitor(v, false);
+        if (!this.visitors.has(v.id) && !this.arriving.has(v.id) && !this.departed.has(v.id)) void this.showVisitor(v, false);
       }
       for (const v of this.visitors.values()) {
         // Ignored for too long: the server let it go, so it walks away.
@@ -597,6 +598,7 @@ export class YardScene extends Phaser.Scene {
     if (v.leaving) return;
     v.leaving = true;
     v.busy = true;
+    this.departed.add(v.visit.id);
     if (this.selected === v.visit.id) this.selected = null;
     this.bowls[v.visit.bowl ?? 0]?.setTexture('bowl_empty');
     v.badge.destroy();

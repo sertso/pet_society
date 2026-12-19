@@ -111,11 +111,17 @@ class VisitService
         $rarity = $picker->pick($rarityWeights);
 
         $k = (float) config('porchlings.cat_pick.bonding_k');
+        // Cats waiting at full bonding for a free bed get no pick bonus (no farming them for gold).
+        $roomFree = count($bonded) < $this->expansion->bedSpots($user);
+        $maxBond = (float) config('porchlings.bonding.max');
         $fav = (float) config('porchlings.cat_pick.favorite_toy_bonus');
         $toyIds = $toys->pluck('id')->all();
         $catWeights = [];
         foreach ($pool[$rarity] as $cat) {
             $b = (float) ($bondings[$cat->id] ?? 0);
+            if (! $roomFree && $b >= $maxBond) {
+                $b = 0;
+            }
             $catWeights[$cat->id] = (1 + $k * $b) * (1 + (in_array($cat->favorite_item_id, $toyIds, true) ? $fav : 0));
         }
 
@@ -125,6 +131,8 @@ class VisitService
     public function feed(User $user, Visit $visit, Item $food): Visit
     {
         return DB::transaction(function () use ($user, $visit, $food) {
+            // Lock the player first: two bowls can be fed at once and must not over-fill the beds.
+            $user = User::whereKey($user->id)->lockForUpdate()->first();
             // Charge missed days before feeding moves last_fed_at forward.
             $this->decay->apply($user);
             $visit = Visit::whereKey($visit->id)->lockForUpdate()->first();
