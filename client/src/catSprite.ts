@@ -39,6 +39,8 @@ export class CatActor {
   depthOf: (wx: number, wy: number, screenY: number) => number = (_x, _y, sy) => sy;
   /** Called after every move, e.g. to keep a name tag above the cat. */
   onMove: (() => void) | null = null;
+  /** Screen pixels the cat is raised above its ground point (lying on a bed's cushion). */
+  lift = 0;
 
   constructor(
     private scene: Phaser.Scene,
@@ -103,7 +105,7 @@ export class CatActor {
             this.wx = from.x + dx * t;
             this.wy = from.y + dy * t;
             const p = this.toScreen(this.wx, this.wy);
-            this.sprite.setPosition(p.x, p.y).setDepth(this.depthOf(this.wx, this.wy, p.y));
+            this.sprite.setPosition(p.x, p.y - this.lift).setDepth(this.depthOf(this.wx, this.wy, p.y));
             this.onMove?.();
           },
           onComplete: () => resolve(),
@@ -111,6 +113,42 @@ export class CatActor {
         });
       });
     }
+  }
+
+  /** Glide to a world point while the lift changes (hopping into or out of a bed). */
+  hop(to: { x: number; y: number }, lift: number, ms = 450): Promise<void> {
+    const from = { x: this.wx, y: this.wy, lift: this.lift };
+    return new Promise<void>((resolve) => {
+      if (!this.sprite.active) return resolve();
+      this.tween = this.scene.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: ms,
+        ease: 'Sine.inOut',
+        onUpdate: (tw) => {
+          const t = tw.getValue() ?? 0;
+          this.wx = from.x + (to.x - from.x) * t;
+          this.wy = from.y + (to.y - from.y) * t;
+          // A little arc on top of the straight change of height.
+          this.lift = from.lift + (lift - from.lift) * t;
+          const p = this.toScreen(this.wx, this.wy);
+          this.sprite.setPosition(p.x, p.y - this.lift - Math.sin(t * Math.PI) * 10).setDepth(this.depthOf(this.wx, this.wy, p.y));
+          this.onMove?.();
+        },
+        onComplete: () => resolve(),
+        onStop: () => resolve(),
+      });
+    });
+  }
+
+  /** Put the cat at a world point (and lift) right away. */
+  place(x: number, y: number, lift = 0) {
+    this.wx = x;
+    this.wy = y;
+    this.lift = lift;
+    const p = this.toScreen(x, y);
+    this.sprite.setPosition(p.x, p.y - lift).setDepth(this.depthOf(x, y, p.y));
+    this.onMove?.();
   }
 
   /** Re-apply depth after depthOf changed. */

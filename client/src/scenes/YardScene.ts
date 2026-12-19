@@ -35,7 +35,33 @@ const CARD_ANIM = 'happy';
 // Resident idle actions: [action, weight]. 'walk' strolls around, 'play' visits a toy, 'sleep' goes to bed.
 const IDLE_ACTIONS: [string, number][] = [['sleep', 4], ['sit_idle', 2], ['wash_paw', 2], ['stretch', 1], ['look_around', 1], ['purr', 1], ['walk', 3], ['play', 3]];
 
-type Resident = { slug: string; actor: CatActor; home: Pt; timer: Phaser.Time.TimerEvent | null; busy: boolean; dead: boolean };
+type Resident = {
+  slug: string;
+  actor: CatActor;
+  home: Pt;
+  timer: Phaser.Time.TimerEvent | null;
+  busy: boolean;
+  dead: boolean;
+  /** Lying in its bed (raised onto the cushion, drawn between the bed and the bed's front). */
+  inBed: boolean;
+  zz: Phaser.Time.TimerEvent | null;
+};
+
+/**
+ * How a cat lies in each bed: height of the cushion (world units), an optional sleeping spot offset
+ * from the bed centre (the tent's cat sleeps on the mat in front of its door), and whether the bed
+ * has a front layer (assets/items/<bed>_front.png, art/blender/render_bed_fronts.py).
+ */
+const BED_SLEEP: Record<string, { z: number; spot?: Pt; front: boolean }> = {
+  bed_common: { z: 0.2, front: true },
+  bed_uncommon: { z: 0.22, front: true },
+  bed_rare: { z: 0.38, front: true },
+  bed_epic: { z: 0.03, spot: { x: 0.6, y: -0.6 }, front: false },
+  bed_legendary: { z: 0.34, front: true },
+};
+// Where a cat stands before hopping into a bed: in front of it, toward the camera.
+const BED_APPROACH = { x: 0.8, y: -0.8 };
+const BED_SCALE = 1.4; // beds are drawn big enough for a curled-up cat
 type Visitor = { visit: Visit; actor: CatActor; ring: Phaser.GameObjects.Graphics; busy: boolean; coin: Phaser.GameObjects.Image | null; collecting: boolean; leaving: boolean };
 
 export class YardScene extends Phaser.Scene {
@@ -79,6 +105,7 @@ export class YardScene extends Phaser.Scene {
       this.load.image(`front_${v}`, `assets/yard/front_${v}.webp`);
     }
     for (const slug of [...FOODS, ...TOYS, ...BEDS, 'bowl_empty', 'pickup_coin', 'pickup_gift']) this.load.image(slug, `assets/items/${slug}.png`);
+    for (const slug of BEDS.filter((b) => BED_SLEEP[b]?.front)) this.load.image(`${slug}_front`, `assets/items/${slug}_front.png`);
   }
 
   async create() {
@@ -300,7 +327,14 @@ export class YardScene extends Phaser.Scene {
     for (const c of bonded) {
       const i = this.homeOf.get(c.cat)!;
       used.add(i);
-      if (c.bed) this.bedImages.push(this.addBed(c.bed, spots[i]));
+      if (c.bed) {
+        this.bedImages.push(this.addBed(c.bed, spots[i]));
+        if (BED_SLEEP[c.bed]?.front) {
+          // Drawn just above a cat lying in the bed, so the bed's rim hides its lower body.
+          const front = this.addItem(`${c.bed}_front`, spots[i].x, spots[i].y).setScale((PX / ITEM_PX_PER_UNIT) * BED_SCALE);
+          this.bedImages.push(front.setDepth(this.toScreen(spots[i].x, spots[i].y).y + 1));
+        }
+      }
     }
     const freeBeds = this.state.inventory.filter((i) => BEDS.includes(i.item)).flatMap((i) => Array<string>(i.count).fill(i.item));
     let k = 0;
@@ -312,7 +346,7 @@ export class YardScene extends Phaser.Scene {
   }
 
   private addBed(slug: string, at: Pt) {
-    return this.addItem(slug, at.x, at.y).setScale((PX / ITEM_PX_PER_UNIT) * 0.95).setDepth(this.toScreen(at.x, at.y).y - 30);
+    return this.addItem(slug, at.x, at.y).setScale((PX / ITEM_PX_PER_UNIT) * BED_SCALE).setDepth(this.toScreen(at.x, at.y).y - 30);
   }
 
   // ---------- morning gift (once a day each resident leaves a present by its bed)
@@ -379,6 +413,78 @@ export class YardScene extends Phaser.Scene {
     return i !== undefined ? this.layout.bedSpots[i] : this.layout.wander[0];
   }
 
+  /** Where (and how high) a resident lies in its bed; null when it has no bed. */
+  private bedPose(slug: string): { at: Pt; lift: number } | null {
+    const bed = this.state.cats.find((c) => c.cat === slug)?.bed;
+    const cfg = bed ? BED_SLEEP[bed] : undefined;
+    if (!cfg) return null;
+    const home = this.homeFor(slug);
+    const at = { x: home.x + (cfg.spot?.x ?? 0), y: home.y + (cfg.spot?.y ?? 0) };
+    return { at, lift: cfg.z * (Math.sqrt(3) / 2) * PX * BED_SCALE };
+  }
+
+  /** Walk to the bed, hop in, curl up and sleep with little z's rising. */
+  private async enterBed(r: Resident) {
+    const pose = this.bedPose(r.slug);
+    const home = this.homeFor(r.slug);
+    if (!pose) {
+      await r.actor.walk([home], 0.45, 'walk_lazy');
+      if (!r.dead) await r.actor.once('lie_down', 'S');
+      if (!r.dead) r.actor.play('sleep', 'S');
+      return;
+    }
+    await r.actor.walk([{ x: pose.at.x + BED_APPROACH.x, y: pose.at.y + BED_APPROACH.y }], 0.45, 'walk_lazy');
+    if (r.dead) return;
+    r.actor.play('trot', 'W', true);
+    await r.actor.hop(pose.at, pose.lift);
+    if (r.dead) return;
+    r.inBed = true;
+    await r.actor.once('lie_down', 'S');
+    if (r.dead) return;
+    r.actor.play('sleep', 'S');
+    this.startZ(r);
+  }
+
+  /** Wake up, stretch and hop out to the front of the bed. */
+  private async leaveBed(r: Resident) {
+    this.stopZ(r);
+    if (!r.inBed) return;
+    await r.actor.once('stretch', 'S');
+    if (r.dead) return;
+    r.actor.play('trot', 'S');
+    await r.actor.hop({ x: r.actor.wx + BED_APPROACH.x, y: r.actor.wy + BED_APPROACH.y }, 0);
+    r.inBed = false;
+  }
+
+  private startZ(r: Resident) {
+    this.stopZ(r);
+    let n = 0;
+    r.zz = this.time.addEvent({
+      delay: 1100,
+      loop: true,
+      callback: () => {
+        if (r.dead || !r.actor.sprite.active) return this.stopZ(r);
+        const s = r.actor.sprite;
+        const z = this.text(s.x + 8, s.y - 28, 'z', 12 + (n++ % 3) * 4).setColor('#7d8fb3').setDepth(4700).setAlpha(0);
+        z.setStroke('#fff8ec', 3);
+        this.tweens.add({
+          targets: z,
+          x: z.x + Phaser.Math.Between(14, 26),
+          y: z.y - Phaser.Math.Between(34, 48),
+          alpha: { from: 0.95, to: 0 },
+          duration: 1900,
+          ease: 'Sine.out',
+          onComplete: () => z.destroy(),
+        });
+      },
+    });
+  }
+
+  private stopZ(r: Resident) {
+    r.zz?.remove();
+    r.zz = null;
+  }
+
   // ---------- residents (bonded cats that live in the yard)
 
   private async syncResidents() {
@@ -404,7 +510,13 @@ export class YardScene extends Phaser.Scene {
       const home = this.homeFor(slug);
       const actor = new CatActor(this, slug, meta, this.toScreen, PX, home.x, home.y);
       actor.play('sleep', 'S');
-      this.addResident(slug, actor);
+      const r = this.addResident(slug, actor);
+      const pose = this.bedPose(slug);
+      if (pose) {
+        actor.place(pose.at.x, pose.at.y, pose.lift);
+        r.inBed = true;
+        this.startZ(r);
+      }
     }
   }
 
@@ -412,7 +524,7 @@ export class YardScene extends Phaser.Scene {
     actor.depthOf = this.catDepth;
     actor.onMove = null;
     actor.layout();
-    const r: Resident = { slug, actor, home: this.homeFor(slug), timer: null, busy: false, dead: false };
+    const r: Resident = { slug, actor, home: this.homeFor(slug), timer: null, busy: false, dead: false, inBed: false, zz: null };
     this.onTap(actor.sprite, () => this.showCard(slug, r));
     this.residents.set(slug, r);
     this.scheduleIdle(r);
@@ -421,7 +533,10 @@ export class YardScene extends Phaser.Scene {
 
   /** A cat that no longer lives here (let go, or left after missed days) walks out of the gate. */
   private async walkAway(r: Resident) {
+    this.stopZ(r);
     r.dead = true;
+    r.actor.lift = 0;
+    r.inBed = false;
     r.timer?.remove();
     r.timer = null;
     const path = [...this.layout.bowls[0].path].reverse();
@@ -430,6 +545,7 @@ export class YardScene extends Phaser.Scene {
   }
 
   private dropResident(r: Resident) {
+    this.stopZ(r);
     r.dead = true;
     r.timer?.remove();
     r.timer = null;
@@ -453,7 +569,14 @@ export class YardScene extends Phaser.Scene {
     const action = actions.find(([, w]) => (roll -= w) < 0)?.[0] ?? 'sleep';
     let next = Phaser.Math.Between(6000, 14000);
     try {
-      if (action === 'walk') {
+      // A cat that moved to another bed spot, or does anything but sleep, gets out of bed first.
+      const pose = this.bedPose(r.slug);
+      const moved = !!pose && (Math.abs(pose.at.x - r.actor.wx) > 0.05 || Math.abs(pose.at.y - r.actor.wy) > 0.05);
+      if (r.inBed && (action !== 'sleep' || moved)) await this.leaveBed(r);
+      if (r.dead) return;
+      if (action === 'sleep' && r.inBed) {
+        next = Phaser.Math.Between(15000, 30000); // keeps sleeping
+      } else if (action === 'walk') {
         const to = this.layout.wander[Math.floor(Math.random() * this.layout.wander.length)];
         await r.actor.walk([to], 0.45, 'walk_lazy');
         if (!r.dead) r.actor.play('sit_idle', 'S');
@@ -465,9 +588,7 @@ export class YardScene extends Phaser.Scene {
         if (!r.dead) await r.actor.once('bat_toy', 'W');
         if (!r.dead) r.actor.play('sit_idle', 'S');
       } else if (action === 'sleep') {
-        await r.actor.walk([r.home], 0.45, 'walk_lazy'); // back to its own bed
-        if (!r.dead) await r.actor.once('lie_down', 'S');
-        if (!r.dead) r.actor.play('sleep', 'S');
+        await this.enterBed(r); // back to its own bed
         next = Phaser.Math.Between(15000, 30000);
       } else if (action === 'stretch' || action === 'look_around') {
         await r.actor.once(action, 'S');
@@ -559,7 +680,7 @@ export class YardScene extends Phaser.Scene {
       await new Promise((res) => this.time.delayedCall(2400, res));
       r.busy = false;
       if (!r.dead) {
-        actor.play('sit_idle', 'S');
+        actor.play(r.inBed ? 'sleep' : 'sit_idle', 'S');
         this.scheduleIdle(r);
       }
     } else if (v && !v.busy) {
