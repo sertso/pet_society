@@ -58,7 +58,10 @@ export class CatActor {
     this.sprite.setDepth(p.y);
   }
 
+  private tween: Phaser.Tweens.Tween | null = null;
+
   play(anim: string, dir: 'S' | 'W' = 'S', flip = false) {
+    if (!this.sprite.active) return;
     this.sprite.setFlipX(flip);
     this.sprite.play(`${this.slug}:${anim}:${dir}`, true);
   }
@@ -85,12 +88,13 @@ export class CatActor {
       const dx = pt.x - this.wx;
       const dy = pt.y - this.wy;
       const dist = Math.hypot(dx, dy);
+      if (!this.sprite.active) return;
       if (dist < 1e-3) continue;
       const f = facing(dx, dy);
       this.play(anim, f.dir, f.flip);
       const from = { x: this.wx, y: this.wy };
       await new Promise<void>((resolve) => {
-        this.scene.tweens.addCounter({
+        this.tween = this.scene.tweens.addCounter({
           from: 0,
           to: 1,
           duration: (dist / speed) * 1000,
@@ -103,6 +107,7 @@ export class CatActor {
             this.onMove?.();
           },
           onComplete: () => resolve(),
+          onStop: () => resolve(),
         });
       });
     }
@@ -115,6 +120,8 @@ export class CatActor {
   }
 
   destroy() {
+    this.tween?.stop();
+    this.tween = null;
     this.sprite.destroy();
   }
 }

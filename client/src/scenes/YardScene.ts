@@ -32,7 +32,7 @@ const TAG_LIFT = 58;
 // Resident idle actions: [animation, weight]. 'walk' moves to another free resting spot.
 const IDLE_ACTIONS: [string, number][] = [['sleep', 4], ['sit_idle', 2], ['wash_paw', 2], ['stretch', 1], ['look_around', 1], ['purr', 1], ['walk', 3]];
 
-type Resident = { actor: CatActor; label: Phaser.GameObjects.Text; spot: { x: number; y: number }; timer: Phaser.Time.TimerEvent | null; busy: boolean };
+type Resident = { actor: CatActor; label: Phaser.GameObjects.Text; spot: { x: number; y: number }; timer: Phaser.Time.TimerEvent | null; busy: boolean; dead: boolean };
 const TICK_MS = 8000;
 
 export class YardScene extends Phaser.Scene {
@@ -192,13 +192,14 @@ export class YardScene extends Phaser.Scene {
       actor.layout();
       actor.sprite.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
       label.setInteractive({ useHandCursor: true }).on('pointerdown', () => void this.rename(slug));
-      const r: Resident = { actor, label, spot, timer: null, busy: false };
+      const r: Resident = { actor, label, spot, timer: null, busy: false, dead: false };
       this.residents.set(slug, r);
       this.scheduleIdle(r);
     }
   }
 
   private dropResident(r: Resident) {
+    r.dead = true;
     r.timer?.remove();
     r.timer = null;
     r.actor.destroy();
@@ -218,7 +219,7 @@ export class YardScene extends Phaser.Scene {
 
   private async idle(r: Resident) {
     r.timer = null;
-    if (!r.actor.sprite.active || r.busy) return;
+    if (r.dead || r.busy) return;
     r.busy = true;
     const total = IDLE_ACTIONS.reduce((n, [, w]) => n + w, 0);
     let roll = Math.random() * total;
@@ -231,21 +232,21 @@ export class YardScene extends Phaser.Scene {
           r.spot = to; // reserve it before walking
           await r.actor.walk([to], 0.45, 'walk_lazy');
         }
-        r.actor.play('sit_idle', 'S');
+        if (!r.dead) r.actor.play('sit_idle', 'S');
       } else if (action === 'sleep') {
         await r.actor.once('lie_down', 'S');
-        r.actor.play('sleep', 'S');
+        if (!r.dead) r.actor.play('sleep', 'S');
         next = Phaser.Math.Between(15000, 30000);
       } else if (action === 'stretch' || action === 'look_around') {
         await r.actor.once(action, 'S');
-        r.actor.play('sit_idle', 'S');
+        if (!r.dead) r.actor.play('sit_idle', 'S');
       } else {
         r.actor.play(action, 'S');
       }
     } finally {
       r.busy = false;
     }
-    if (r.actor.sprite.active) this.scheduleIdle(r, next);
+    if (!r.dead) this.scheduleIdle(r, next);
   }
 
   /** Toys placed in the yard (they raise the odds of rarer visitors on the server). */
@@ -270,9 +271,12 @@ export class YardScene extends Phaser.Scene {
       onBuy: async (slug, quantity) => {
         try {
           if (TOYS.includes(slug)) {
+            await this.refresh();
             const tile = freeTile(this.state.yard.filter((y) => TOYS.includes(y.item)));
             if (!tile) return 'The yard has no room for another toy.';
-            await this.api.buy(slug, 1);
+            // A toy bought earlier whose placing failed is placed, not bought again.
+            const owned = this.state.inventory.find((i) => i.item === slug)?.count ?? 0;
+            if (owned === 0) await this.api.buy(slug, 1);
             await this.api.place(slug, tile.x, tile.y);
           } else {
             await this.api.buy(slug, quantity);
@@ -412,6 +416,7 @@ export class YardScene extends Phaser.Scene {
     this.busy = true;
     this.drawTray();
     let fed = false;
+    let timedOut = false;
     try {
       const { visit } = await this.api.feed(this.visit.id, food);
       this.visit = visit;
@@ -428,17 +433,13 @@ export class YardScene extends Phaser.Scene {
       this.hint.setText(change > 0 ? `Bonding +${change}! Tap the coin.` : change < 0 ? 'It did not like that food… Tap the coin.' : 'Tap the coin.');
     } catch (e) {
       this.hint.setText((e as Error).message);
-      if (!fed && e instanceof ApiError && e.code === 'visit_not_waiting') {
-        // Waited too long on the server: walk away instead of standing at the bowl.
-        this.busy = false;
-        await this.leave();
-        return;
-      }
+      timedOut = e instanceof ApiError && e.code === 'visit_not_waiting';
     } finally {
       if (fed) this.dropCoin();
       this.busy = false;
       this.drawTray();
     }
+    if (timedOut) await this.leave(); // waited too long on the server: walk away, not stand at the bowl
   }
 
   private dropCoin() {
