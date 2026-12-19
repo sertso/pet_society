@@ -23,7 +23,7 @@ jobs:
       - run: npm run build
 
   android:
-    # Debug APK only. Release signing and Play upload come later (owner-approved keys in GitHub Secrets).
+    # Debug APK only. It talks to the test server on Railway (changeable in the app's Settings). Release signing and Play upload come later (owner-approved keys in GitHub Secrets).
     needs: check
     runs-on: ubuntu-latest
     defaults:
@@ -41,6 +41,8 @@ jobs:
       # ubuntu-latest ships the Android SDK (ANDROID_HOME); Gradle fetches the missing platform.
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_API_URL: https://porchlings-api-production-25a6a545.up.railway.app/api/v1
       - run: npx cap sync android
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: client/android
