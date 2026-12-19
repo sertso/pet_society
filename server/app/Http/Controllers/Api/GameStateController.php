@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\VisitResource;
 use App\Models\Cat;
 use App\Models\Item;
+use App\Services\AdRewards;
 use App\Services\CatCare;
 use App\Services\Decay;
 use App\Services\MorningGift;
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
 
 class GameStateController extends Controller
 {
-    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion, CatCare $care, MorningGift $gift): JsonResponse
+    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion, CatCare $care, MorningGift $gift, AdRewards $ads): JsonResponse
     {
         $user = $request->user();
         $decayed = $decay->apply($user);
@@ -28,7 +29,7 @@ class GameStateController extends Controller
         return response()->json([
             // Shown in Settings so players can quote it in a web deletion request.
             'player' => ['id' => $user->id, 'google_linked' => $user->google_sub !== null],
-            'wallet' => ['gold' => $user->wallet->gold, 'paid' => $user->wallet->paid],
+            'wallet' => ['gold' => $user->wallet->gold],
             'inventory' => $user->inventory()->where('count', '>', 0)->with('item:id,slug')->get()
                 ->map(fn ($r) => ['item' => $r->item->slug, 'count' => $r->count])->values(),
             'yard' => $user->yardSlots()->with('item:id,slug')->get()
@@ -46,6 +47,8 @@ class GameStateController extends Controller
             'visit' => $active->isEmpty() ? null : new VisitResource($active->first()),
             'visits' => VisitResource::collection($active),
             'expansion' => $expansion->summary($user),
+            // Opt-in rewarded videos left today; null while ads are switched off.
+            'ads' => $ads->offers($user),
             'catalog' => [
                 'items' => Item::all(['slug', 'name', 'type', 'tier', 'gold_price']),
                 'cats' => Cat::all(['slug', 'name', 'rarity']),

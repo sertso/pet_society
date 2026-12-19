@@ -56,7 +56,7 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 
 ## Beds
 - Every bonded cat needs its own bed. Bed tiers match rarities; a cat needs a bed of its tier or higher.
-- Rarer beds cost more gold or paid currency.
+- Rarer beds cost more gold.
 - **Bed blueprints:** Common to Epic beds can also be crafted with mini-game tokens. Legendary beds are bought, with the gold price reachable by free players.
 - **Bed spots** (owner 2026-12-19): residents = opened bed spots (`users.bed_spots`, start 1). A spot is bought as a right-side yard step (`expansion.right`, 600 gold, max 3 steps, so up to 4 residents) and comes with a Cozy box. Beds bought or made go to the inventory; the player swaps one in from the cat card → Dress up → Bed (the old bed goes back). Empty spots show the best free beds. `POST /yard/expand {side}`.
 - **1 bed = 1 cat** (owner 2026-12-19). New players get one free Cozy box. Beds are placed automatically: higher-tier cats get the cheapest free bed of their tier or higher, else the best one left.
@@ -93,9 +93,17 @@ Built 2026-12-19: `GET /album`, "Album" button in the tray. Seen = any visit (fe
 ## Economy
 | Currency | Earned by | Spent on |
 |---|---|---|
-| gold | cat visits, morning gifts, rewarded ads (daily cap, e.g. 5) | everything, incl. food and toys |
-| paid currency | store purchase only | beds, clothes, accessories, decor, yard expansion |
-Rules: food and toys are gold-only; paid currency never buys randomness; no forced ads; Cat Club subscription is cosmetic only.
+| gold | cat visits, morning gifts, mini-games (via crafting), rewarded videos | everything, incl. food and toys |
+There is no paid currency, purchase or subscription (owner 2026-12-19: no Play merchant in Georgia). Income is rewarded videos only.
+
+## Rewarded videos (built 2026-12-19, flag `ADS_ENABLED`, off)
+- Opt-in only, never shown unasked. Placements and daily caps (UTC) in `config/porchlings.php` `ads.placements`:
+  - **Gold**: green "▶ +30" button in the Shop header; 5/day.
+  - **Double gift**: after opening the morning gifts, a "Double the gifts?" question (No thanks / ▶); the gift's gold once more; 1/day (once per gift).
+  - **Token**: "▶ +1 token" in Make things when a blueprint is chosen; 3/day on top of the 10 mini-game wins; a token that completes a set makes the item.
+- Flow: `POST /ads/start {placement}` -> view id; the client passes it to AdMob as SSV `custom_data` (and the player id as `user_id`); AdMob calls `GET /ads/callback` signed with Google's keys; the server checks the signature, the player, the cap and that the view is < 30 min old, then grants through the ledger (reason `ad`) or crafting. `GET /ads/{id}` is polled by the client. Each AdMob `transaction_id` counts once.
+- Test servers: `ADS_FAKE=true` adds `POST /ads/{id}/complete` (grants without SSV, since Google's demo ads never call back). Never on the live server.
+- Client: `@capacitor-community/admob`, UMP consent before the first ad, max ad content rating PG, "Ad privacy choices" in Settings where consent rules require it. Demo app id / ad unit until the real AdMob app exists (`admob_app_id` in Android strings.xml, `VITE_ADMOB_REWARDED_UNIT`).
 
 ## Social (later)
 - View a friend's yard and cats.
@@ -114,18 +122,17 @@ Rules: food and toys are gold-only; paid currency never buys randomness; no forc
 | Table | Holds |
 |---|---|
 | users | account, sign-in method, locale, last_login_at, last_fed_at, sitter_tokens |
-| wallets | gold, paid balance |
+| wallets | gold |
 | currency_ledger | every change: amount, reason (visit, ad, purchase, shop, gift), time |
 | cats | catalog: name, rarity, art, gold range, favorite_item_id |
-| items | catalog: type (food, bed, toy, decor, clothing, accessory, expansion), tier, gold price, paid price, odds bonus |
+| items | catalog: type (food, bed, toy, decor, clothing, accessory, expansion), tier, gold price, odds bonus |
 | inventory | player items and counts |
 | yard_slots | position, item, food left |
 | player_cats | bonding (decimal), status (visitor, bonded, left), name, bed, worn items, visit count |
 | visits | cat, food, time, gold left, collected |
 | daily_gifts | cat, date, gift |
 | blueprints / blueprint_progress | item, mini-game type, tokens needed / tokens collected, daily cap |
-| ad_rewards | verified rewarded views (SSV), daily cap |
-| purchases | store purchases and verification state |
+| ad_rewards | rewarded views: placement, status (pending/granted/refused), AdMob transaction id, reward |
 | friendships, friend_gifts, yard_reactions | later phase |
 
 ## API (JSON, /api/v1)
@@ -141,11 +148,12 @@ Rules: food and toys are gold-only; paid currency never buys randomness; no forc
 | POST | /cats/{id}/release | let a resident go, optionally to make room for a waiting cat |
 | POST | /yard/expand | open the left or right side |
 | PATCH | /cats/{id} | name, bed, clothes |
-| POST | /shop/buy | buy with gold or paid currency |
+| POST | /shop/buy | buy with gold |
 | GET | /album | album |
 | POST | /blueprints/{id}/start, /minigames/result | crafting |
-| POST | /ads/callback | AdMob SSV |
-| POST | /purchases/verify | store purchase verification (flag off) |
+| POST | /ads/start | start a rewarded view (placement) |
+| GET | /ads/{id} | view status and reward |
+| GET | /ads/callback | AdMob SSV (signed, no token) |
 
 ## Testing
 - Server: Pest; every formula and currency operation tested.
@@ -154,5 +162,5 @@ Rules: food and toys are gold-only; paid currency never buys randomness; no forc
 
 ## Store requirements
 - Target audience 13+, age gate on first launch, listing not aimed at children.
-- Privacy Policy + Data safety: account, ad id, purchases, crash logs.
+- Privacy Policy + Data safety: account, ad id (AdMob), crash logs.
 - New closed test needs 12+ testers for 14 days on new personal accounts; start with the first build.

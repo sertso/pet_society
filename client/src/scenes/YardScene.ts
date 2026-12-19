@@ -17,6 +17,7 @@ import { AccMeta, Slot, accKey, loadAccessorySprites, placeOnFrame, preloadAcces
 import type { CatMeta } from '../catSprite';
 import { Pt, YardLayout, variantKey, yardLayout } from '../yardLayout';
 import * as sfx from '../sfx';
+import { adPrivacyRequired, offerAd, rewardText, showAdPrivacyOptions, watchAd } from '../ads';
 
 const W = 390;
 const H = 844;
@@ -128,12 +129,14 @@ export class YardScene extends Phaser.Scene {
     hud(this.add.image(34, 24, 'pickup_coin').setScale(0.7));
     this.goldText = hud(this.text(58, 34, '…', 22).setOrigin(0, 0.5));
     const gear = hud(this.text(W - 34, 34, '⚙', 24));
-    gear.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+    gear.setInteractive({ useHandCursor: true }).on('pointerdown', async () => {
       if (!this.state) {
         void this.changeServer();
         return;
       }
+      const adPrivacy = this.state.ads ? await adPrivacyRequired().catch(() => false) : false;
       openSettings({
+        onAdPrivacy: adPrivacy ? showAdPrivacyOptions : undefined,
         playerId: this.state.player.id,
         server: serverAddress(),
         onServer: () => void this.changeServer(),
@@ -443,6 +446,29 @@ export class YardScene extends Phaser.Scene {
       await this.refresh().catch(() => undefined);
       this.claiming = false;
       this.drawGifts();
+    }
+    const double = this.state.ads?.gift_double;
+    if (double && double.left > 0 && double.gold > 0) {
+      this.time.delayedCall(900, async () => {
+        if (await offerAd('Double the gifts?', `Watch a short video and get the ${double.gold} gold once more.`, `▶ +${double.gold} 🪙`)) {
+          this.hint.setText(await this.watchAd('gift_double'));
+        }
+      });
+    }
+  }
+
+  /** Plays one opt-in rewarded video; returns a line for the player. */
+  private async watchAd(placement: 'gold' | 'gift_double' | 'token'): Promise<string> {
+    sfx.tap();
+    try {
+      const res = await watchAd(this.api, placement);
+      if (typeof res === 'string') return res;
+      if (res.status === 'granted') sfx.coin();
+      return rewardText(res);
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      await this.refresh().catch(() => undefined);
     }
   }
 
@@ -854,6 +880,7 @@ export class YardScene extends Phaser.Scene {
         if (owned === 0) await this.api.buy(slug, 1);
         await this.api.place(slug, tile.x, tile.y);
       }),
+      onWatchGold: () => this.watchAd('gold'),
       onExpand: (side) => attempt(async () => {
         await this.api.expand(side);
         this.hint.setText(side === 'left' ? 'A new bowl! One more cat can visit at once.' : 'A new bed spot with a Cozy box!\nAnother cat can move in now.');
@@ -868,7 +895,10 @@ export class YardScene extends Phaser.Scene {
   private drawCraftButton() {
     return this.pillButton(W / 2, 'Make', 'icon:hat_beanie', 0.3, () => {
       sfx.tap();
-      openCraft(this.api, () => void this.refresh());
+      openCraft(this.api, () => void this.refresh(), {
+        left: () => this.state.ads?.token.left ?? 0,
+        watch: () => this.watchAd('token'),
+      });
     });
   }
 

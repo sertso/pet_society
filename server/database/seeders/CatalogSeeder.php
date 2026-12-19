@@ -18,7 +18,6 @@ class CatalogSeeder extends Seeder
                     'type' => $type,
                     'tier' => $cfg['tier'] ?? null,
                     'gold_price' => $cfg['gold'] ?? null,
-                    'paid_price' => null,
                     'odds_bonus' => $cfg['odds_bonus'] ?? null,
                 ]);
             }

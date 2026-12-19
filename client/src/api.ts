@@ -44,7 +44,7 @@ export type AlbumCat = {
 
 export type GameState = {
   player: { id: number; google_linked: boolean };
-  wallet: { gold: number; paid: number };
+  wallet: { gold: number };
   inventory: { item: string; count: number }[];
   yard: { id: number; item: string; x: number; y: number }[];
   cats: { cat: string; bonding: number; status: 'visitor' | 'bonded' | 'left'; name: string | null; bed: string | null; head?: string | null; neck?: string | null }[];
@@ -59,6 +59,8 @@ export type GameState = {
     left: boolean; right: boolean; bowls: number; bed_spots: number; beds: number; bed_room: number;
     steps: { left: number; right: number }; max_steps: { left: number; right: number }; prices: { left: number; right: number };
   };
+  /** Rewarded videos left today; null while ads are switched off on the server. */
+  ads?: AdOffers | null;
   catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[]; food_pack: number };
 };
 
@@ -135,6 +137,10 @@ export class Api {
     return this.request<MinigameResult>('POST', '/minigames/result', { session, positions });
   }
   album() { return this.request<{ cats: AlbumCat[]; seen: number; total: number }>('GET', '/album'); }
+  adStart(placement: AdPlacement) { return this.request<{ id: string; user_id: string; fake: boolean }>('POST', '/ads/start', { placement }); }
+  adStatus(id: string) { return this.request<AdResult>('GET', `/ads/${encodeURIComponent(id)}`); }
+  /** Test servers only (ADS_FAKE). */
+  adComplete(id: string) { return this.request<AdResult>('POST', `/ads/${encodeURIComponent(id)}/complete`, {}); }
   buy(item: string, quantity = 1) { return this.request<{ gold: number }>('POST', '/shop/buy', { item, quantity }); }
 
   private async request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
@@ -178,4 +184,19 @@ export interface MinigameResult {
   needed?: number;
   crafted?: string | null;
   blueprints: Blueprints;
+}
+
+export type AdPlacement = 'gold' | 'gift_double' | 'token';
+export interface AdOffers {
+  fake: boolean;
+  gold: { left: number; gold: number };
+  gift_double: { left: number; gold: number };
+  token: { left: number };
+}
+export interface AdResult {
+  status: 'pending' | 'granted' | 'refused';
+  placement: AdPlacement;
+  reward: { gold?: number; item?: string; tokens?: number; needed?: number; crafted?: string | null } | null;
+  gold: number;
+  ads: AdOffers | null;
 }

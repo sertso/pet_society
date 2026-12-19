@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdController;
 use App\Http\Controllers\Api\AlbumController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatController;
@@ -13,6 +14,9 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::post('/auth/guest', [AuthController::class, 'guest'])->middleware('throttle:guest-signup');
     Route::post('/auth/google', [AuthController::class, 'google'])->middleware('throttle:google-signin');
+
+    // AdMob server-side verification of rewarded ads (signed by Google; no player token).
+    Route::get('/ads/callback', [AdController::class, 'callback'])->middleware('throttle:ads-callback');
 
     Route::middleware(['auth:sanctum', 'throttle:account'])->group(function () {
         Route::post('/auth/google/link', [AuthController::class, 'linkGoogle']);
@@ -39,5 +43,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/blueprints/{item}/start', [CraftingController::class, 'choose']);
         Route::post('/minigames/start', [CraftingController::class, 'start']);
         Route::post('/minigames/result', [CraftingController::class, 'result']);
+        Route::post('/ads/start', [AdController::class, 'start']);
+        Route::get('/ads/{id}', [AdController::class, 'show']);
+        Route::post('/ads/{id}/complete', [AdController::class, 'fakeComplete']);
     });
 });

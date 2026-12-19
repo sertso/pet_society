@@ -18,7 +18,7 @@ class PlayerSetup
             if ($googleSub) {
                 $user->forceFill(['google_sub' => $googleSub])->save();
             }
-            Wallet::forceCreate(['user_id' => $user->id, 'gold' => 0, 'paid' => 0]);
+            Wallet::forceCreate(['user_id' => $user->id, 'gold' => 0]);
             $gold = (int) config('porchlings.wallet.starting_gold');
             if ($gold > 0) {
                 $this->ledger->credit($user, 'gold', $gold, 'starter');

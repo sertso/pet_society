@@ -1,4 +1,4 @@
-// Shop overlay with tabs. Food and toys are gold only (CLAUDE.md: paid currency never buys food, toys or odds).
+// Shop overlay with tabs. Everything costs gold; there is no paid currency (owner 2026-12-19).
 import type { GameState } from './api';
 
 export type ShopActions = {
@@ -7,6 +7,8 @@ export type ShopActions = {
   onBuy: (slug: string, quantity: number) => Promise<string | null>;
   /** Open a side of the yard. Resolves with an error message or null. */
   onExpand: (side: 'left' | 'right') => Promise<string | null>;
+  /** Opt-in rewarded video for gold. Resolves with a message for the player. */
+  onWatchGold: () => Promise<string>;
 };
 
 type Tab = 'food' | 'toy' | 'clothes' | 'accessory' | 'yard';
@@ -19,7 +21,7 @@ const TABS: [Tab, string, string][] = [
 ];
 let lastTab: Tab = 'food';
 
-export function openShop({ state, onBuy, onExpand }: ShopActions): void {
+export function openShop({ state, onBuy, onExpand, onWatchGold }: ShopActions): void {
   if (document.querySelector('.name-dialog')) return;
   const wrap = document.createElement('div');
   wrap.className = 'name-dialog shop';
@@ -82,7 +84,20 @@ export function openShop({ state, onBuy, onExpand }: ShopActions): void {
     x.className = 'shop-close';
     x.textContent = '✕';
     x.addEventListener('click', close);
-    head.append(title, gold, x);
+    head.append(title, gold);
+    const ad = s.ads?.gold;
+    if (ad && ad.left > 0) {
+      // Opt-in only: a plain button, never shown on its own (docs/BRIEF.md).
+      const watch = document.createElement('button');
+      watch.type = 'button';
+      watch.className = 'ad-watch';
+      watch.textContent = `▶ +${ad.gold} 🪙`;
+      watch.title = `Watch a short video for ${ad.gold} gold (${ad.left} left today)`;
+      watch.disabled = busy;
+      watch.addEventListener('click', () => void act(onWatchGold));
+      head.append(watch);
+    }
+    head.append(x);
 
     const tabs = document.createElement('nav');
     for (const [id, label, icon] of TABS) {
