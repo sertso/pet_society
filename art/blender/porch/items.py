@@ -54,13 +54,16 @@ def bed_legendary():  # royal velvet cushion with gold frame
 
 
 # ---------- food (bowl + contents per tier)
-def _bowl(color='#e5735f'):
+def _bowl(color='#e5735f', inner='#7a4a2e'):
     lib.cyl('bowl', (0, 0, 0.09), 0.3, 0.18, m('bowl' + color, color, 0.45), 0.05)
-    lib.cyl('in', (0, 0, 0.16), 0.24, 0.04, m('bowlin', '#7a4a2e', 0.8), 0.01)
+    lib.cyl('in', (0, 0, 0.16), 0.24, 0.04, m('bowlin' + inner, inner, 0.6), 0.01)
 
 
-def bowl_empty():  # the yard bowl before food is poured in
-    _bowl()
+def bowl_empty():  # the yard bowl before food is poured in: clean light-pink inside, raised rim
+    color = '#e5735f'
+    lib.cyl('bowl', (0, 0, 0.09), 0.3, 0.18, m('bowl' + color, color, 0.45), 0.05)
+    lib.cyl('in', (0, 0, 0.175), 0.25, 0.02, m('bowlpink', '#f8cdc2', 0.5), 0.005)
+    lib.torus('rim', (0, 0, 0.19), 0.265, 0.035, m('bowl' + color, color, 0.45))
 
 
 def food_common():

@@ -16,6 +16,7 @@ class VisitResource extends JsonResource
             'cat' => $this->cat->slug,
             'rarity' => $this->cat->rarity,
             'status' => $this->status,
+            'bowl' => (int) $this->bowl,
             'bonding_change' => $this->bonding_change,
             'gold_left' => $this->status === 'fed' ? $this->gold_left : null,
         ];

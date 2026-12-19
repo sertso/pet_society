@@ -25,6 +25,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/yard/collect', [YardController::class, 'collect']);
         Route::post('/yard/place', [YardController::class, 'place']);
         Route::post('/yard/remove', [YardController::class, 'remove']);
+        Route::post('/yard/expand', [YardController::class, 'expand']);
         Route::post('/shop/buy', [ShopController::class, 'buy']);
         Route::patch('/cats/{cat}', [CatController::class, 'update']);
     });

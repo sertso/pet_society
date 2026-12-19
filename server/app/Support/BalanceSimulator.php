@@ -111,7 +111,7 @@ class BalanceSimulator
             }
             $cats[$slug]['bonding'] = max($bond['min'], min($bond['max'], $cats[$slug]['bonding'] + $change));
             [$lo, $hi] = $rar[$rarity]['gold'];
-            $drop = $this->rand($lo, $hi);
+            $drop = \App\Services\VisitService::goldDrop($this->rand($lo, $hi), $foods[$food]['tier'], $catTier, $this->cfg['gold_by_tier_diff']);
             $gold += $drop;
             $earned += $drop;
 

@@ -22,6 +22,7 @@ export type Visit = {
   cat: string;
   rarity: string;
   status: 'arrived' | 'fed' | 'collected' | 'left';
+  bowl: number;
   bonding_change: number | null;
   gold_left: number | null;
 };
@@ -36,6 +37,8 @@ export type GameState = {
   decay: { periods: number; sitter_used: number; left: string[] };
   leave_warning: { cat: string; name: string } | null;
   visit: Visit | null;
+  visits: Visit[];
+  expansion: { left: boolean; right: boolean; bowls: number; bed_spots: number; prices: { left: number; right: number } };
   catalog: { items: { slug: string; name: string; type: string; tier: number | null; gold_price: number | null }[]; cats: { slug: string; name: string; rarity: string }[] };
 };
 
@@ -58,7 +61,8 @@ export class Api {
   }
 
   state() { return this.request<GameState>('GET', '/state'); }
-  tick() { return this.request<{ visit: Visit | null }>('POST', '/yard/tick'); }
+  tick() { return this.request<{ visits: Visit[] }>('POST', '/yard/tick'); }
+  expand(side: 'left' | 'right') { return this.request<{ gold: number }>('POST', '/yard/expand', { side }); }
   feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
   collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
   async deleteAccount(): Promise<void> {

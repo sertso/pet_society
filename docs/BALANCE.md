@@ -43,6 +43,19 @@ are bonded there are no visits, so nothing earns or spends: the post-content eco
 cat at bonding 6 is 2.2x as likely as a new one instead of 4x. Cost: first bond 1.7 -> 2.2 days
 casual; all 15 still ~12.4 days.
 
+## Gold by food tier (2026-12-19)
+
+Owner found that kibble for a Legendary paid like a golden fish. Gold left is now the rarity's range
+times `gold_by_tier_diff` (matched 1.0, one tier below 0.6, then 0.4, 0.3, 0.2; never below 1).
+A Legendary fed kibble leaves 16-24 gold, still more than a Common. Sim (12 visits/day): gold on
+day 7 median 65 (was 87); nobody runs out of food and gold.
+
+## Bed spots and yard expansion (2026-12-19)
+
+A cat moves in only while a bed spot is free: 6 in the base yard, +6 with the right-side
+expansion (600 gold). The left side (400 gold) adds a second bowl (two visitors at once).
+The simulator does not model either yet, so "all 15 bonded" above assumes unlimited room.
+
 ## Levers (owner decision 2026-12-19: keep the current pace; revisit only with tester data)
 
 - Halve every positive bonding gain (matched food +0.5): first bond 3.7 days, all 15 in ~24 days

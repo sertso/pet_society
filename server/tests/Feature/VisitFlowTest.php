@@ -124,3 +124,18 @@ it('bonds a cat at 10 and caps bonding there', function () {
     $pc = PlayerCat::where('user_id', $this->user->id)->where('cat_id', $cat->id)->first();
     expect($pc->bonding)->toEqual(10.0)->and($pc->status)->toBe('bonded');
 });
+
+it('pays less gold when a rare cat gets cheap food, but more than a common cat', function () {
+    expect(App\Services\VisitService::goldDrop(100, 5, 5, config('porchlings.gold_by_tier_diff')))->toBe(100)
+        ->and(App\Services\VisitService::goldDrop(100, 1, 5, config('porchlings.gold_by_tier_diff')))->toBe(20)
+        ->and(App\Services\VisitService::goldDrop(100, 3, 4, config('porchlings.gold_by_tier_diff')))->toBe(60)
+        ->and(App\Services\VisitService::goldDrop(10, 5, 1, config('porchlings.gold_by_tier_diff')))->toBe(10)
+        ->and(App\Services\VisitService::goldDrop(1, 1, 5, config('porchlings.gold_by_tier_diff')))->toBe(1);
+
+    // Legendary cat fed kibble: 80-120 x 0.2 = 16-24, still above a common's 1-3.
+    $cat = App\Models\Cat::where('rarity', 'legendary')->first();
+    fakeRandom(floats: [], ints: [100]);
+    $visit = $this->user->visits()->create(['cat_id' => $cat->id, 'status' => 'arrived', 'arrived_at' => now()]);
+    ($this->api)()->postJson('/api/v1/yard/feed', ['visit_id' => $visit->id, 'food' => 'food_common'])
+        ->assertOk()->assertJsonPath('visit.gold_left', 20);
+});

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Visit;
 use App\Support\RandomSource;
 use App\Support\WeightedPicker;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,51 +24,77 @@ class VisitService
         private Ledger $ledger,
         private Inventory $inventory,
         private Decay $decay,
+        private YardExpansion $expansion,
     ) {}
 
-    /** The visit currently in the yard (arrived or fed), after expiring an ignored visitor. */
+    /** The first visit in the yard (older clients show one visitor). */
     public function current(User $user): ?Visit
     {
-        $visit = $user->visits()->whereIn('status', ['arrived', 'fed'])->latest('id')->first();
-        $patience = (int) config('porchlings.visits.patience_seconds');
-        if ($visit && $visit->status === 'arrived' && $visit->arrived_at->diffInSeconds(now()) > $patience) {
-            $visit->forceFill(['status' => 'left', 'ended_at' => now()])->save();
-            $user->forceFill(['last_visit_ended_at' => now()])->save();
-
-            return null;
-        }
-
-        return $visit;
+        return $this->active($user)->first();
     }
 
-    /** Called by the client while the yard is open. Returns the visitor, new or existing. */
-    public function tick(User $user): ?Visit
+    /**
+     * Visits in the yard (arrived or fed), oldest first, after expiring ignored visitors.
+     *
+     * @return Collection<int, Visit>
+     */
+    public function active(User $user): Collection
+    {
+        $patience = (int) config('porchlings.visits.patience_seconds');
+
+        return $user->visits()->whereIn('status', ['arrived', 'fed'])->orderBy('id')->get()
+            ->reject(function (Visit $visit) use ($user, $patience) {
+                if ($visit->status === 'arrived' && $visit->arrived_at->diffInSeconds(now()) > $patience) {
+                    $visit->forceFill(['status' => 'left', 'ended_at' => now()])->save();
+                    $user->forceFill(['last_visit_ended_at' => now()])->save();
+
+                    return true;
+                }
+
+                return false;
+            })->values();
+    }
+
+    /**
+     * Called by the client while the yard is open. Returns every visitor in the yard; a new one
+     * arrives when a bowl is free and the interval since the last arrival or departure has passed.
+     *
+     * @return Collection<int, Visit>
+     */
+    public function tick(User $user): Collection
     {
         return DB::transaction(function () use ($user) {
             $user = User::whereKey($user->id)->lockForUpdate()->first();
-            if ($visit = $this->current($user)) {
-                return $visit;
+            $active = $this->active($user);
+            $bowls = $this->expansion->bowls($user);
+            if ($active->count() >= $bowls) {
+                return $active;
             }
             $interval = (int) config('porchlings.visits.interval_seconds');
-            if ($user->last_visit_ended_at && $user->last_visit_ended_at->diffInSeconds(now()) < $interval) {
-                return null;
+            $last = collect([$user->last_visit_ended_at, $active->max('arrived_at')])->filter()->max();
+            if ($last && $last->diffInSeconds(now()) < $interval) {
+                return $active;
             }
-            $cat = $this->rollCat($user);
+            $cat = $this->rollCat($user, $active->pluck('cat_id')->all());
             if (! $cat) {
-                return null;
+                return $active;
             }
+            $bowl = collect(range(0, $bowls - 1))->diff($active->pluck('bowl'))->first();
 
-            return $user->visits()->create(['cat_id' => $cat->id, 'status' => 'arrived', 'arrived_at' => now()]);
+            return $active->push($user->visits()->create([
+                'cat_id' => $cat->id, 'status' => 'arrived', 'arrived_at' => now(), 'bowl' => $bowl,
+            ]));
         });
     }
 
-    public function rollCat(User $user): ?Cat
+    /** @param  int[]  $exclude  cats already in the yard */
+    public function rollCat(User $user, array $exclude = []): ?Cat
     {
         $toys = Item::query()->where('type', 'toy')
             ->whereIn('id', $user->yardSlots()->select('item_id'))->get();
         $bonded = $user->playerCats()->where('status', 'bonded')->pluck('cat_id')->all();
         $bondings = $user->playerCats()->pluck('bonding', 'cat_id')->all();
-        $pool = Cat::query()->whereNotIn('id', $bonded)->get()->groupBy('rarity');
+        $pool = Cat::query()->whereNotIn('id', [...$bonded, ...$exclude])->get()->groupBy('rarity');
         if ($pool->isEmpty()) {
             return null;
         }
@@ -116,10 +143,12 @@ class VisitService
             $change = $this->bondingChange((int) $food->tier, $cat->tier(), $this->isFirstBond($user, $pc));
             $cfg = config('porchlings.bonding');
             $bonding = max($cfg['min'], min($cfg['max'], $pc->bonding + $change));
+            // A cat only moves in when a bed spot is free; until then it keeps visiting at full bonding.
+            $room = $user->playerCats()->where('status', 'bonded')->count() < $this->expansion->bedSpots($user->fresh());
             $pc->forceFill([
                 'bonding' => $bonding,
                 'visits_count' => $pc->visits_count + 1,
-                'status' => $bonding >= $cfg['bonded_at'] ? 'bonded' : $pc->status,
+                'status' => $bonding >= $cfg['bonded_at'] && $room ? 'bonded' : $pc->status,
             ])->save();
 
             [$min, $max] = config("porchlings.rarities.{$cat->rarity}.gold");
@@ -127,7 +156,7 @@ class VisitService
                 'status' => 'fed',
                 'food_item_id' => $food->id,
                 'bonding_change' => $change,
-                'gold_left' => $this->random->int($min, $max),
+                'gold_left' => self::goldDrop($this->random->int($min, $max), (int) $food->tier, $cat->tier(), config('porchlings.gold_by_tier_diff')),
             ])->save();
             $user->forceFill(['last_fed_at' => now()])->save();
             $this->decay->recordFeeding($user);
@@ -149,6 +178,14 @@ class VisitService
 
             return $visit;
         });
+    }
+
+    /** Gold left by a fed cat: less when the food is below the cat's tier (config gold_by_tier_diff). */
+    public static function goldDrop(int $base, int $foodTier, int $catTier, array $table): int
+    {
+        $diff = max(min(array_keys($table)), min(0, $foodTier - $catTier));
+
+        return max(1, (int) round($base * (float) $table[$diff]));
     }
 
     public function bondingChange(int $foodTier, int $catTier, bool $firstBond = false): float

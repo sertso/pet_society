@@ -6,6 +6,13 @@ SAMPLES = int(sys.argv[sys.argv.index('--samples')+1]) if '--samples' in sys.arg
 CLOSE = '--close' in sys.argv
 FRONT = '--front' in sys.argv  # only the front fences + gate (drawn over cats in the game)
 EMPTY = '--empty' in sys.argv or FRONT  # yard background for the game: no cats, bowl, toys or coins
+# Yard expansions (game: config porchlings.expansion). Left grows the plot toward -Y (second bowl),
+# right grows it toward +X (more bed spots); the gate fence moves to the new right edge.
+EXT = 2.5
+YMIN = -3 - (EXT if '--left' in sys.argv else 0)
+XMAX = 3 + (EXT if '--right' in sys.argv else 0)
+DX, DY = XMAX - 3, YMIN + 3  # shift for things that hug the moved edges
+GAME = '--game' in sys.argv  # 1600x1360 frame that fits every expansion at the same pixels per unit
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -90,14 +97,15 @@ PINK = mat('pink', hexc('#f2a0a8'), 0.5)
 COIN = mat('coin', hexc('#f1c04a'), 0.25, metal=0.6)
 
 # --- diorama tile
-box('ground', (0, 0, -0.15), (6, 6, 0.3), GRASS, 0.08)
-box('soil', (0, 0, -0.55), (5.98, 5.98, 0.6), SOIL, 0.06)
+GX, GY, GW, GD = (XMAX - 3) / 2, (YMIN + 3) / 2, XMAX + 3, 3 - YMIN
+box('ground', (GX, GY, -0.15), (GW, GD, 0.3), GRASS, 0.08)
+box('soil', (GX, GY, -0.55), (GW - 0.02, GD - 0.02, 0.6), SOIL, 0.06)
 
 # --- house corner (back walls) + door + window
-box('wallL', (-2.9, 0, 1.2), (0.2, 6, 2.4), WALL, 0.04)
-box('wallR', (0, 2.9, 1.2), (6, 0.2, 2.4), WALL, 0.04)
-box('trimL', (-2.85, 0, 2.45), (0.34, 6.1, 0.18), ROOF, 0.04)
-box('trimR', (0, 2.85, 2.45), (6.1, 0.34, 0.18), ROOF, 0.04)
+box('wallL', (-2.9, GY, 1.2), (0.2, GD, 2.4), WALL, 0.04)
+box('wallR', (GX, 2.9, 1.2), (GW, 0.2, 2.4), WALL, 0.04)
+box('trimL', (-2.85, GY, 2.45), (0.34, GD + 0.1, 0.18), ROOF, 0.04)
+box('trimR', (GX, 2.85, 2.45), (GW + 0.1, 0.34, 0.18), ROOF, 0.04)
 box('door', (-2.78, -0.6, 0.95), (0.08, 1.0, 1.7), DOOR, 0.03)
 sphere('knob', (-2.72, -0.25, 0.95), (0.05, 0.05, 0.05), COIN)
 box('window', (1.0, 2.79, 1.45), (1.1, 0.06, 0.85), GLASS, 0.02)
@@ -144,7 +152,7 @@ tube('yarnthread', [(1.45, 1.2, 0.05), (1.1, 0.8, 0.03), (0.8, 1.0, 0.03)], 0.01
 # --- bush + flowers front-left
 import random as _r; _r.seed(7)
 LEAF2 = mat('leaf2', hexc('#7fb05a'), 0.8)
-for (x, y, s) in ((-2.25, -2.0, 0.5), (-1.7, -2.35, 0.38), (-2.5, -1.45, 0.36), (2.35, 2.35, 0.42), (2.4, 1.75, 0.3)):
+for (x, y, s) in ((-2.25, -2.0 + DY, 0.5), (-1.7, -2.35 + DY, 0.38), (-2.5, -1.45 + DY, 0.36), (2.35 + DX, 2.35, 0.42), (2.4 + DX, 1.75, 0.3)):
     sphere('bush', (x, y, s*0.75), (s, s, s*0.85), LEAF)
     for k in range(5):  # small leaf lumps so it reads as a shrub, not a ball
         a1 = _r.random()*6.28; z1 = 0.2 + _r.random()*0.6
@@ -171,16 +179,18 @@ def fence_run(axis, fixed, a0, a1, n):
     for z in (0.5, 0.25):
         if axis == 'y': box('rail', (fixed, mid, z), (0.06, L, 0.1), WOOD2, 0.02)
         else: box('rail', (mid, fixed, z), (L, 0.06, 0.1), WOOD2, 0.02)
-fence_run('y', 2.85, -2.85, GATE_Y0, 3)
-fence_run('y', 2.85, GATE_Y1, 2.7, 4)
-fence_run('x', -2.85, -1.2, 2.72, 5)
+XF, YF = XMAX - 0.15, YMIN + 0.15  # fence lines
+posts = lambda a0, a1: max(3, round((a1 - a0) / 0.95) + 1)
+fence_run('y', XF, YF, GATE_Y0, posts(YF, GATE_Y0))
+fence_run('y', XF, GATE_Y1, 2.7, 4)
+fence_run('x', YF, -1.2, XF - 0.13, posts(-1.2, XF - 0.13))
 # gate posts + arch with sign
 for y in (GATE_Y0, GATE_Y1):
-    box('gatepost', (2.85, y, 0.6), (0.18, 0.18, 1.2), WOOD2, 0.04)
-    sphere('gatecap', (2.85, y, 1.24), (0.11, 0.11, 0.08), ROOF)
-box('arch', (2.85, (GATE_Y0+GATE_Y1)/2, 1.18), (0.14, GATE_Y1-GATE_Y0+0.3, 0.12), ROOF, 0.04)
+    box('gatepost', (XF, y, 0.6), (0.18, 0.18, 1.2), WOOD2, 0.04)
+    sphere('gatecap', (XF, y, 1.24), (0.11, 0.11, 0.08), ROOF)
+box('arch', (XF, (GATE_Y0+GATE_Y1)/2, 1.18), (0.14, GATE_Y1-GATE_Y0+0.3, 0.12), ROOF, 0.04)
 # open gate door swung outward
-bpy.ops.object.empty_add(location=(2.85, GATE_Y0, 0)); hinge = bpy.context.object
+bpy.ops.object.empty_add(location=(XF, GATE_Y0, 0)); hinge = bpy.context.object
 _b = set(bpy.data.objects)
 L = GATE_Y1-GATE_Y0-0.12
 for k in range(4):
@@ -190,13 +200,17 @@ for z in (0.2, 0.55):
 for o in set(bpy.data.objects)-_b: o.parent = hinge
 hinge.rotation_euler = (0, 0, math.radians(75))
 # little path tongue outside the gate (where cats come from)
-box('pathout', (3.45, (GATE_Y0+GATE_Y1)/2, -0.17), (0.9, GATE_Y1-GATE_Y0-0.1, 0.26), GRASS, 0.06)
-box('pathsoil', (3.45, (GATE_Y0+GATE_Y1)/2, -0.5), (0.88, GATE_Y1-GATE_Y0-0.12, 0.5), SOIL, 0.05)
-cyl('stone', (3.5, -0.6, 0.0), 0.2, 0.05, mat('stone0', hexc('#d8cfc0'), 0.8), 0.02, verts=12)
+box('pathout', (XF + 0.6, (GATE_Y0+GATE_Y1)/2, -0.17), (0.9, GATE_Y1-GATE_Y0-0.1, 0.26), GRASS, 0.06)
+box('pathsoil', (XF + 0.6, (GATE_Y0+GATE_Y1)/2, -0.5), (0.88, GATE_Y1-GATE_Y0-0.12, 0.5), SOIL, 0.05)
+cyl('stone', (XF + 0.65, -0.6, 0.0), 0.2, 0.05, mat('stone0', hexc('#d8cfc0'), 0.8), 0.02, verts=12)
 # stepping-stone path from gate to the bowl
 STONE = mat('stone', hexc('#d8cfc0'), 0.8)
-for i, (x, y) in enumerate(((2.55, -0.6), (2.05, -0.75), (1.55, -0.62), (1.05, -0.85))):
-    cyl('stone', (x, y, 0.02), 0.2 - i*0.01, 0.05, STONE, 0.02, verts=12)
+stones = [(2.55 + DX - k * 0.5, -0.6 - 0.1 * (k % 2)) for k in range(int(DX / 0.5))]
+stones += [(2.55, -0.6), (2.05, -0.75), (1.55, -0.62), (1.05, -0.85)]
+if DY:  # path on to the second bowl in the left expansion
+    stones += [(0.95, -1.45), (0.8, -2.05), (0.65, -2.65)]
+for i, (x, y) in enumerate(stones):
+    cyl('stone', (x, y, 0.02), 0.19, 0.05, STONE, 0.02, verts=12)
 
 # --- gold coin drop
 cyl('coin', (0.4, -1.6, 0.06), 0.13, 0.04, COIN, 0.01, rot=(0.25, 0, 0))
@@ -265,7 +279,7 @@ if CLOSE:
     cam.data.ortho_scale = 2.6
     cam.location = (cx+10, cy-10, 0.6+9.5)
 else:
-    cam.data.ortho_scale = 9.5
+    cam.data.ortho_scale = 9.5 * (1600 / 1200 if GAME else 1)
 cam.rotation_euler = (math.radians(60), 0, math.radians(45))
 # aim
 tgt = Vector((cx, cy, 0.6)) if CLOSE else Vector((0, 0, 0.6))
@@ -286,8 +300,8 @@ sc.cycles.device = 'CPU'
 sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = True
 sc.render.film_transparent = True
-sc.render.resolution_x = 1200 if not CLOSE else 900
-sc.render.resolution_y = 1200 if not CLOSE else 900
+sc.render.resolution_x = 900 if CLOSE else 1600 if GAME else 1200
+sc.render.resolution_y = 900 if CLOSE else 1360 if GAME else 1200
 sc.view_settings.view_transform = 'AgX'
 sc.view_settings.look = 'AgX - Medium High Contrast'
 if FRONT:

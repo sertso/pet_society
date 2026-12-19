@@ -10,11 +10,12 @@ Artisan::command('inspire', function () {
 // Dev helper: put a specific cat in the newest player's yard (for screenshots and manual testing).
 // Dev-only helpers: never registered in production.
 if (! app()->isProduction()) {
-Illuminate\Support\Facades\Artisan::command('porchlings:dev-visit {cat}', function (string $cat) {
+Illuminate\Support\Facades\Artisan::command('porchlings:dev-visit {cat} {--bowl=0}', function (string $cat) {
     $user = App\Models\User::latest('id')->firstOrFail();
     $catModel = App\Models\Cat::where('slug', $cat)->firstOrFail();
-    $user->visits()->whereIn('status', ['arrived', 'fed'])->update(['status' => 'left', 'ended_at' => now()]);
-    $user->visits()->create(['cat_id' => $catModel->id, 'status' => 'arrived', 'arrived_at' => now()]);
+    $bowl = (int) $this->option('bowl');
+    $user->visits()->whereIn('status', ['arrived', 'fed'])->where('bowl', $bowl)->update(['status' => 'left', 'ended_at' => now()]);
+    $user->visits()->create(['cat_id' => $catModel->id, 'status' => 'arrived', 'arrived_at' => now(), 'bowl' => $bowl]);
     $this->info("{$catModel->name} is visiting user {$user->id}.");
 })->purpose('Dev only: start a visit with a chosen cat');
 
@@ -61,4 +62,10 @@ Illuminate\Support\Facades\Artisan::command('porchlings:dev-bond {cat}', functio
     $user->forceFill(['last_fed_at' => $user->last_fed_at ?? now()])->save();
     $this->info("{$catModel->name} now lives in user {$user->id}'s yard.");
 })->purpose('Dev only: make a cat bonded for the latest user');
+
+Illuminate\Support\Facades\Artisan::command('porchlings:dev-gold {amount}', function (int $amount) {
+    $user = App\Models\User::latest('id')->firstOrFail();
+    app(App\Services\Ledger::class)->credit($user, 'gold', $amount, 'dev');
+    $this->info("User {$user->id} got {$amount} gold.");
+})->purpose('Dev only: give the latest user gold through the ledger');
 }

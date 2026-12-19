@@ -16,14 +16,26 @@
       .name-dialog small { display: block; margin-bottom: 14px; opacity: 0.8; }
       .name-dialog .danger { width: 100%; background: #c9553d; color: #fff; }
       .name-dialog button[type=submit] { background: #e8956b; color: #fff; }
-      .shop form { width: 320px; max-height: 80vh; overflow-y: auto; }
-      .shop h3 { margin: 12px 0 6px; font-size: 15px; text-align: left; }
-      .name-dialog .shop-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-      .shop-row img { width: 44px; height: 44px; object-fit: contain; }
-      .shop-row span { flex: 1; text-align: left; font-size: 14px; }
-      .name-dialog .shop-row button { flex: 0 0 84px; background: #e8956b; color: #fff; font-size: 14px; }
-      .name-dialog .shop-row button:disabled { background: #e6dccd; color: #a08f7c; }
-      .shop-error { color: #c9553d; margin: 8px 0 0; }
+      .shop form { width: 344px; height: 74vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; background: linear-gradient(#fff8ec, #fbeedb); box-shadow: 0 10px 30px rgba(90, 58, 40, 0.3); }
+      .shop header { display: flex; align-items: center; gap: 8px; padding: 14px 14px 8px; }
+      .shop header p { margin: 0; flex: 1; text-align: left; font-size: 22px; font-weight: 700; }
+      .shop .shop-gold { background: #fff; border: 2px solid #f1c04a; border-radius: 14px; padding: 3px 10px; font-weight: 600; }
+      .name-dialog .shop-close { flex: 0 0 34px; height: 34px; padding: 0; border-radius: 17px; }
+      .shop nav { display: flex; gap: 4px; padding: 0 10px; }
+      .name-dialog .shop nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border-radius: 12px 12px 0 0; background: #ecdcc2; }
+      .name-dialog .shop nav button.active { background: #fff; box-shadow: 0 -2px 0 #e8956b inset; }
+      .shop nav span { font-size: 20px; }
+      .shop nav small { margin: 0; font-size: 10px; opacity: 1; }
+      .name-dialog .shop-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; margin: 0 10px 10px; padding: 10px; background: #fff; border-radius: 0 0 14px 14px; }
+      .shop-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px; border: 2px solid #f0e2cc; border-radius: 14px; background: #fffdf8; }
+      .shop-pic { width: 76px; height: 64px; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+      .shop-pic img { width: 84px; height: 84px; object-fit: contain; margin: -10px 0; }
+      .shop-card b { font-size: 14px; }
+      .name-dialog .shop-card small { margin: 0 0 4px; font-size: 11px; min-height: 28px; }
+      .name-dialog .shop-card button { width: 100%; flex: none; background: #e8956b; color: #fff; font-weight: 700; box-shadow: 0 3px 0 #c46f48; }
+      .name-dialog .shop-card button:disabled { background: #e6dccd; color: #a08f7c; box-shadow: none; }
+      .shop-soon { grid-column: span 2; padding: 30px 10px; opacity: 0.75; }
+      .shop-error { color: #c9553d; margin: -4px 0 10px; }
     </style>
   </head>
   <body>

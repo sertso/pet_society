@@ -9,6 +9,7 @@ use App\Models\Visit;
 use App\Models\YardSlot;
 use App\Services\VisitService;
 use App\Services\Yard;
+use App\Services\YardExpansion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,9 +18,12 @@ class YardController extends Controller
 {
     public function tick(Request $request, VisitService $visits): JsonResponse
     {
-        $visit = $visits->tick($request->user());
+        $active = $visits->tick($request->user())->load('cat');
 
-        return response()->json(['visit' => $visit ? new VisitResource($visit->load('cat')) : null]);
+        return response()->json([
+            'visit' => $active->isEmpty() ? null : new VisitResource($active->first()), // clients before 2nd bowl
+            'visits' => VisitResource::collection($active),
+        ]);
     }
 
     public function feed(Request $request, VisitService $visits): JsonResponse
@@ -32,6 +36,14 @@ class YardController extends Controller
         $food = Item::where('slug', $data['food'])->firstOrFail();
 
         return response()->json(['visit' => new VisitResource($visits->feed($request->user(), $visit, $food)->load('cat'))]);
+    }
+
+    public function expand(Request $request, YardExpansion $expansion): JsonResponse
+    {
+        $data = $request->validate(['side' => ['required', 'string', 'in:'.implode(',', YardExpansion::SIDES)]]);
+        $user = $expansion->expand($request->user(), $data['side']);
+
+        return response()->json(['gold' => $user->wallet()->value('gold'), 'expansion' => $expansion->summary($user)]);
     }
 
     public function collect(Request $request, VisitService $visits): JsonResponse

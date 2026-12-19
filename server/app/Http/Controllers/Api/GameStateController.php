@@ -8,17 +8,18 @@ use App\Models\Cat;
 use App\Models\Item;
 use App\Services\Decay;
 use App\Services\VisitService;
+use App\Services\YardExpansion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class GameStateController extends Controller
 {
-    public function show(Request $request, VisitService $visits, Decay $decay): JsonResponse
+    public function show(Request $request, VisitService $visits, Decay $decay, YardExpansion $expansion): JsonResponse
     {
         $user = $request->user();
         $decayed = $decay->apply($user);
         $user->refresh()->forceFill(['last_login_at' => now()])->save();
-        $visit = $visits->current($user);
+        $active = $visits->active($user)->load('cat');
         $warn = $decay->nextToLeave($user);
 
         return response()->json([
@@ -36,7 +37,9 @@ class GameStateController extends Controller
             'decay' => $decayed,
             // For the local "come back within 24 h" notification; null when nobody would leave.
             'leave_warning' => $warn ? ['cat' => $warn->cat->slug, 'name' => $warn->name ?? $warn->cat->name] : null,
-            'visit' => $visit ? new VisitResource($visit->load('cat')) : null,
+            'visit' => $active->isEmpty() ? null : new VisitResource($active->first()),
+            'visits' => VisitResource::collection($active),
+            'expansion' => $expansion->summary($user),
             'catalog' => [
                 'items' => Item::all(['slug', 'name', 'type', 'tier', 'gold_price']),
                 'cats' => Cat::all(['slug', 'name', 'rarity']),

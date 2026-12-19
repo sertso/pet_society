@@ -28,6 +28,11 @@ return [
         'first_bond_multiplier' => 3,
     ],
 
+    // Gold a fed cat leaves is its rarity's gold range times this factor, by (food tier - cat tier).
+    // Owner 2026-12-19: cheap food for a rare cat must not pay like matched food, but still beat a common.
+    // Food above the cat's tier pays like matched food. Never below 1 gold.
+    'gold_by_tier_diff' => [0 => 1.0, -1 => 0.6, -2 => 0.4, -3 => 0.3, -4 => 0.2],
+
     // Daily decay of bonded cats (rates per rarity are in 'rarities.*.daily_decay').
     'decay' => [
         'period_hours' => 24,
@@ -101,6 +106,14 @@ return [
     'yard' => [
         'max_slots' => 12, // grows with yard expansion later; expansion never changes odds
         'size' => 8,       // tiles per side for x/y validation
+        'bowls' => 1,      // visitors at the same time
+        'bed_spots' => 6,  // bonded cats that can live in the yard
+    ],
+
+    // Yard expansion (gold; paid currency stays off until billing is approved). Never changes odds.
+    'expansion' => [
+        'left' => ['gold' => 400, 'bowls' => 1, 'bed_spots' => 0],
+        'right' => ['gold' => 600, 'bowls' => 0, 'bed_spots' => 6],
     ],
 
     'wallet' => [

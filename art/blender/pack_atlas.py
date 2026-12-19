@@ -5,6 +5,32 @@ import json, os, sys, math, argparse
 from PIL import Image
 
 
+ALPHA_FLOOR = 8  # the shadow catcher leaves a faint alpha haze over the whole cell; it shows as a box in game
+
+
+def clean_alpha(im):
+    r, g, b, a = im.split()
+    a = a.point(lambda v: 0 if v <= ALPHA_FLOOR else round((v - ALPHA_FLOOR) * 255 / (255 - ALPHA_FLOOR)))
+    return Image.merge('RGBA', (r, g, b, a))
+
+
+EDGE_FADE = 24  # px: soft shadows reach the cell border; fade them out so no straight edge shows
+
+
+def fade_cell_edges(sheet, cell):
+    """Multiply alpha by a mask that falls to 0 at every cell border."""
+    ramp = [min(1.0, (min(i, cell - 1 - i) + 0.5) / EDGE_FADE) for i in range(cell)]
+    tile = Image.new('L', (cell, cell))
+    tile.putdata([round(255 * ramp[x] * ramp[y]) for y in range(cell) for x in range(cell)])
+    mask = Image.new('L', sheet.size)
+    for y in range(0, sheet.size[1], cell):
+        for x in range(0, sheet.size[0], cell):
+            mask.paste(tile, (x, y))
+    r, g, b, a = sheet.split()
+    from PIL import ImageChops
+    return Image.merge('RGBA', (r, g, b, ImageChops.multiply(a, mask)))
+
+
 def pack(raw, out, cell=192, cols=16, quality=90):
     meta = json.load(open(os.path.join(raw, 'meta.json')))
     k = cell / meta['size']
@@ -23,6 +49,7 @@ def pack(raw, out, cell=192, cols=16, quality=90):
                          spriteSourceSize=dict(x=0, y=0, w=cell, h=cell), sourceSize=dict(w=cell, h=cell))
     os.makedirs(out, exist_ok=True)
     img = f"{meta['cat']}.webp"
+    sheet = fade_cell_edges(clean_alpha(sheet), cell)
     sheet.save(os.path.join(out, img), 'WEBP', quality=quality, method=6)
     anims = {}
     for an, a in meta['anims'].items():
