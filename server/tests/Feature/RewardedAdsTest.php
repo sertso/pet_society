@@ -64,7 +64,7 @@ it('grants gold only after a signed SSV callback, through the ledger', function 
     ($this->api)()->getJson('/api/v1/ads/'.$start->json('id'))
         ->assertJsonPath('status', 'granted')->assertJsonPath('reward.gold', 30)->assertJsonPath('gold', 80)
         ->assertJsonPath('ads.gold.left', 4);
-    expect(LedgerEntry::where('user_id', $this->user->id)->where('reason', 'ad')->sum('amount'))->toBe(30);
+    expect(LedgerEntry::where('user_id', $this->user->id)->where('reason', 'ad')->sum('amount'))->toEqual(30);
 });
 
 it('rejects forged or tampered callbacks', function () {
