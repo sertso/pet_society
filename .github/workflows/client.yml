@@ -59,7 +59,8 @@ jobs:
     # GitHub Secrets (PORCHLINGS_UPLOAD_KEYSTORE_B64, PORCHLINGS_UPLOAD_STORE_PASSWORD); skipped
     # until they exist. Download the `porchlings-release-aab` artifact and upload it in Play Console.
     needs: check
-    if: github.event_name != 'pull_request'
+    # main only: the upload key must never reach a workflow edited on another branch.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.PORCHLINGS_UPLOAD_KEYSTORE_B64 }}
@@ -89,6 +90,9 @@ jobs:
           VITE_GOOGLE_WEB_CLIENT_ID: 553817056746-qefvbd7d6crrmeviia0qrrcrgkkgco6i.apps.googleusercontent.com
           # Real rewarded unit: only this build. Debug APKs keep Google's demo videos.
           VITE_ADMOB_REWARDED_UNIT: ca-app-pub-6387020780570316/8794154151
+      - if: env.KEYSTORE_B64 != ''
+        name: Real AdMob unit is in the release web bundle
+        run: grep -rq 'ca-app-pub-6387020780570316/8794154151' dist
       - if: env.KEYSTORE_B64 != ''
         run: npx cap sync android
         env:

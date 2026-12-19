@@ -66,6 +66,13 @@ dependencies {
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
 
+// Never let CI produce an unsigned Play bundle.
+gradle.taskGraph.whenReady { graph ->
+    if (System.getenv('GITHUB_ACTIONS') && !System.getenv('PORCHLINGS_UPLOAD_KEYSTORE') && graph.allTasks.any { it.name == 'bundleRelease' }) {
+        throw new GradleException('Release bundle in CI without the Play upload key')
+    }
+}
+
 apply from: 'capacitor.build.gradle'
 
 try {
