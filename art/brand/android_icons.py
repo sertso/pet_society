@@ -44,7 +44,7 @@ def legacy(n, round_icon):
 for dn, k in DENS.items():
     d = os.path.join(res, f'mipmap-{dn}')
     a = round(108 * k)  # adaptive layers: 108dp, safe zone = central 66dp circle
-    face_layer(a, 0.58).save(os.path.join(d, 'ic_launcher_foreground.png'))
+    face_layer(a, 0.54).save(os.path.join(d, 'ic_launcher_foreground.png'))
     grad(a).convert('RGB').save(os.path.join(d, 'ic_launcher_background.png'))
     legacy(round(48 * k), False).save(os.path.join(d, 'ic_launcher.png'))
     legacy(round(48 * k), True).save(os.path.join(d, 'ic_launcher_round.png'))
