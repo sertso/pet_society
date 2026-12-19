@@ -22,6 +22,8 @@ class GameStateController extends Controller
         $warn = $decay->nextToLeave($user);
 
         return response()->json([
+            // Shown in Settings so players can quote it in a web deletion request.
+            'player' => ['id' => $user->id, 'google_linked' => $user->google_sub !== null],
             'wallet' => ['gold' => $user->wallet->gold, 'paid' => $user->wallet->paid],
             'inventory' => $user->inventory()->where('count', '>', 0)->with('item:id,slug')->get()
                 ->map(fn ($r) => ['item' => $r->item->slug, 'count' => $r->count])->values(),

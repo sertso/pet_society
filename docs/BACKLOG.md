@@ -20,7 +20,7 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 13. Blueprints + yarn-untangling mini-game + bed blueprints.
 14. Rewarded ads with SSV (flag off).
 15. Age gate, Privacy Policy, Data safety draft; Play listing draft (policy-checker). Release blockers found 2026-12-19:
-    - In-app Settings: "Delete account and progress" (API ready: DELETE /v1/account with confirm=DELETE) and the Player ID shown.
+    - ~~In-app Settings: delete account + Player ID~~ DONE 2026-12-19 (gear icon, two-tap confirm).
     - Public web page for deletion requests; URL into Play Console.
     - Privacy policy (in app + Console): account id / Google sub, gameplay data, cat names, retention, deletion, contact.
     - Data safety: User IDs, App interactions, Other user-generated content: collected, not shared; encrypted in transit; deletion supported.

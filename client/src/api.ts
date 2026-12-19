@@ -12,6 +12,7 @@ export type Visit = {
 };
 
 export type GameState = {
+  player: { id: number; google_linked: boolean };
   wallet: { gold: number; paid: number };
   inventory: { item: string; count: number }[];
   yard: { id: number; item: string; x: number; y: number }[];
@@ -43,6 +44,11 @@ export class Api {
   tick() { return this.request<{ visit: Visit | null }>('POST', '/yard/tick'); }
   feed(visitId: number, food: string) { return this.request<{ visit: Visit }>('POST', '/yard/feed', { visit_id: visitId, food }); }
   collect(visitId: number) { return this.request<{ gold: number; collected: number }>('POST', '/yard/collect', { visit_id: visitId }); }
+  deleteAccount() { return this.request<{ deleted: boolean }>('DELETE', '/account', { confirm: 'DELETE' }); }
+  forgetSession() {
+    this.token = null;
+    localStorage.removeItem(TOKEN_KEY);
+  }
   updateCat(cat: string, changes: { name?: string; bed?: string | null }) {
     return this.request<{ cat: string; name: string | null; bed: string | null; bonding: number }>('PATCH', `/cats/${encodeURIComponent(cat)}`, changes);
   }

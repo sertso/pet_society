@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Api, ApiError, GameState, Visit } from '../api';
 import { CatActor, loadCat } from '../catSprite';
 import { askName } from '../nameDialog';
+import { openSettings } from '../settingsDialog';
 import { ITEM, ITEM_PX_PER_UNIT, YARD, YARD_PX_PER_UNIT, project } from '../iso';
 
 const W = 390;
@@ -50,6 +51,18 @@ export class YardScene extends Phaser.Scene {
     this.add.rectangle(W / 2, 34, W - 24, 44, 0xfff8ec, 0.92).setStrokeStyle(2, 0xe0c9a6).setDepth(5000);
     this.add.image(34, 24, 'pickup_coin').setScale(0.7).setDepth(5001);
     this.goldText = this.text(58, 34, '…', 22).setOrigin(0, 0.5).setDepth(5001);
+    const gear = this.text(W - 34, 34, '⚙', 24).setDepth(5001).setInteractive({ useHandCursor: true });
+    gear.on('pointerdown', () => {
+      if (!this.state) return;
+      openSettings({
+        playerId: this.state.player.id,
+        onDelete: async () => {
+          await this.api.deleteAccount();
+          this.api.forgetSession();
+          window.location.reload(); // starts over as a new guest
+        },
+      });
+    });
     this.hint = this.text(W / 2, 610, 'Waiting for a visitor…', 16).setDepth(5001);
     this.tray = this.add.container(0, 0).setDepth(5001);
 
