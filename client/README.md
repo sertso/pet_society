@@ -27,7 +27,8 @@ npx cap open android          # open in Android Studio, then Run on a phone/emul
   PC's Laragon server is `http://10.0.2.2:8000/api/v1`; on a real phone use the PC's LAN IP.
   Plain `http://` needs a cleartext exception, so for phones prefer an `https://` test server.
 - CI (`.github/workflows/client.yml`) builds a debug APK on every push and keeps it 14 days
-  as the `porchlings-debug-apk` artifact.
+  as the `porchlings-debug-apk` artifact. On main it also replaces `porchlings.apk` on the
+  `android-latest` GitHub release; testers open `<API host>/download` on a phone to get it.
 - The `release` job builds the signed Play bundle (`porchlings-release-aab`, kept 30 days) on
   every push to main and on manual runs. It uses the real AdMob rewarded unit and https only;
   debug APKs keep Google's demo ads. versionCode = the workflow run number.

@@ -8,6 +8,9 @@ on:
     paths: ['client/**', '.github/workflows/client.yml']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -53,6 +56,38 @@ jobs:
           name: porchlings-debug-apk
           path: client/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+
+  publish-apk:
+    # Testers' download link: <API host>/download redirects to this rolling release asset, so the
+    # newest debug APK on main downloads on a phone without a GitHub sign-in (the repo is public).
+    needs: android
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-apk
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: porchlings-debug-apk
+      - name: Upload to the android-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv app-debug.apk porchlings.apk
+          notes="Newest test build (debug APK) from ${GITHUB_SHA::7}. Download on a phone: https://porchlings-api-production-25a6a545.up.railway.app/download"
+          if gh release view android-latest >/dev/null 2>&1; then
+            # Keep the tag on the commit this APK was built from.
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/android-latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit android-latest --notes "$notes"
+          else
+            gh release create android-latest --prerelease --target "$GITHUB_SHA" \
+              --title "Porchlings test APK" --notes "$notes"
+          fi
+          gh release upload android-latest porchlings.apk --clobber
 
   release:
     # Signed Play bundle (AAB) with the real AdMob unit and https only. Needs the upload key in

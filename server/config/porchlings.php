@@ -213,4 +213,10 @@ return [
         'contact_email' => env('PORCHLINGS_CONTACT_EMAIL') ?: 'tsotnelomidze@gmail.com', // owner chose 2026-12-19; empty never hides it
         'policy_updated' => '2026-12-19',
     ],
+
+    // Public APK download (/download) for testers: redirects to the newest debug APK, which CI
+    // publishes on the rolling GitHub release `android-latest` after every client build on main.
+    'download' => [
+        'apk_url' => env('PORCHLINGS_APK_URL') ?: 'https://github.com/sertso/pet_society/releases/download/android-latest/porchlings.apk',
+    ],
 ];
