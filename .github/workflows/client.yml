@@ -104,6 +104,8 @@ jobs:
         working-directory: client
     steps:
       - if: env.KEYSTORE_B64 == ''
+        # Runs before checkout, so not in client/ (which does not exist yet).
+        working-directory: ${{ github.workspace }}
         run: echo "::notice::No upload key in GitHub Secrets yet; release bundle skipped."
       - if: env.KEYSTORE_B64 != ''
         uses: actions/checkout@v4
