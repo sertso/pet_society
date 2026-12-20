@@ -12,4 +12,7 @@ Route::get('/', function () {
 Route::withoutMiddleware('web')->group(function () {
     Route::view('/privacy', 'legal.privacy')->name('privacy');
     Route::view('/delete-account', 'legal.delete-account')->name('delete-account');
+
+    // Short link for testers' phones: opening it downloads the newest APK straight away.
+    Route::get('/download', fn () => redirect()->away(config('porchlings.download.apk_url')))->name('download');
 });
