@@ -4,12 +4,12 @@
 Porchlings: Cozy Cat Yard
 
 ## Short description (80)
-Feed visiting cats, earn their trust, and let your favorites move in.
+Feed visiting cats, earn their trust, let them move in. No forced ads.
 
 ## Full description
 Stray cats wander past your little yard every day. Set out food, and they might just stay a while.
 
-Porchlings is a calm, cozy cat game you can play in a few minutes a day.
+Porchlings is a calm, cozy cat game you can play in a few minutes a day. No forced ads, ever: the only ads are optional rewarded videos that you choose to watch.
 
 • Welcome visitors: 15 cats to meet, from everyday gingers to a rare moon cat.
 • Earn their trust: feed and pet the cats you like. Each one has a favorite toy.
@@ -22,7 +22,7 @@ Porchlings is a calm, cozy cat game you can play in a few minutes a day.
 
 Short, calm sessions with no pressure to pay. Visit once a day to keep your cats happy.
 
-Porchlings is free. It contains optional rewarded video ads: watch one only if you want a small bonus. There are no in-app purchases.
+Ads only when you want them: Porchlings is free and shows no pop-up or interrupting ads. If you like, you can watch a short rewarded video for a small bonus. Skip it and you lose nothing important. There are no in-app purchases.
 
 ## Category / tags
 Game › Casual. Tags: cats, cozy, casual, simulation.
