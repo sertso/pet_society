@@ -205,8 +205,9 @@ def pounce(P, t, hip):
     else:  # leap forward and land
         u = (t - 0.5) / 0.5
         arc = math.sin(math.pi * u)
-        P['root'].location = (0, -0.45 * _ease(u), 0.28 * arc)
-        _rx(P['spine'], 0.25 * arc - 0.1 * (1 - arc))
+        # Small enough for the ears to stay inside the sprite cell in both directions.
+        P['root'].location = (0, -0.15 * _ease(u), 0.10 * arc)
+        _rx(P['spine'], 0.08 * arc - 0.1 * (1 - arc))
         for leg in ('FL', 'FR'):
             _rx(P[f'leg.{leg}.upper'], -0.9 * arc); _rx(P[f'leg.{leg}.lower'], 0)
         for leg in ('BL', 'BR'):
@@ -292,3 +293,8 @@ ANIMS = {
     'unhappy':     dict(frames=10, fps=10, loop=False, pose=unhappy),
     'bonded':      dict(frames=20, fps=12, loop=False, pose=bonded),
 }
+
+# What the game plays: {animation: directions}. walk_proud and rub_leg are not used yet.
+GAME_DIRS = {n: ('S',) for n in ANIMS if n not in ('walk_proud', 'rub_leg')}
+GAME_DIRS.update({n: ('S', 'W') for n in ('walk', 'walk_lazy', 'trot', 'look_around')})
+GAME_DIRS.update({n: ('W',) for n in ('bat_toy', 'pounce')})

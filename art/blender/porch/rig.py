@@ -30,11 +30,20 @@ def _materials(look):
     )
 
 
-def build(look, name='cat'):
+SOFT = {}  # armature name -> SoftCat
+
+
+def soft_update(arm, anim='', t=0.0):
+    """Rebuild a soft cat's surface for the current pose (no-op for the primitive-built cats)."""
+    if arm.name in SOFT:
+        SOFT[arm.name].update(anim, t)
+
+
+def build(look, name='cat', voxel=0.010):
     """look = dict(body='standard', fur=callable->material, belly='#hex'|None,
-    points='#hex'|None, eye='#hex', nose='#hex'). Returns the armature object."""
+    points='#hex'|None, eye='#hex', nose='#hex'). Returns the armature object.
+    Looks with a 'coat' get the soft one-piece body (soft.py); call soft_update() after posing them."""
     P = BODY_TYPES[look.get('body', 'standard')]
-    M = _materials(look)
     g, lg, BL, hs = P['g'], P['leg'], P['bl'], P['head']
     hip = 0.40 * lg
     hy, hz = -BL / 2 - 0.06, hip + 0.40
@@ -72,8 +81,15 @@ def build(look, name='cat'):
     bpy.ops.object.mode_set(mode='OBJECT')
     for pb in arm.pose.bones:
         pb.rotation_mode = 'XYZ'
+    arm['hip'] = hip
+
+    if look.get('coat'):
+        from . import soft
+        SOFT[arm.name] = soft.SoftCat(arm, look, P, voxel)
+        return arm
 
     # --- meshes, each glued to one bone
+    M = _materials(look)
     parts = {}
 
     def add(bone_name, objs):
@@ -117,7 +133,6 @@ def build(look, name='cat'):
             o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = bn
             bpy.context.view_layer.update()
             o.matrix_world = mw
-    arm['hip'] = hip
     return arm
 
 
