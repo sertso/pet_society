@@ -10,7 +10,7 @@ export function loadCat(scene: Phaser.Scene, slug: string): Promise<CatMeta> {
   const ready = () => {
     const meta = (scene.textures.get(slug).customData as { meta: { porchlings: CatMeta } }).meta.porchlings;
     for (const [name, a] of Object.entries(meta.anims)) {
-      for (const dir of ['S', 'W']) {
+      for (const dir of a.dirs ? Object.keys(a.dirs) : ['S', 'W']) {
         const key = `${slug}:${name}:${dir}`;
         if (scene.anims.exists(key)) continue;
         scene.anims.create({
@@ -44,7 +44,7 @@ export class CatActor {
   lift = 0;
 
   /** Worn head / neck items drawn over the cat, following its head on every frame. */
-  private worn = new Map<Slot, { item: string; body: string; img: Phaser.GameObjects.Image; rest: Record<'S' | 'W', Anchor> }>();
+  private worn = new Map<Slot, { item: string; body: string; img: Phaser.GameObjects.Image; rest: Record<'S' | 'W', Anchor>; cell: number }>();
   private followWorn = () => this.updateWorn();
 
   constructor(
@@ -173,7 +173,7 @@ export class CatActor {
       const rest = item ? acc.items[item]?.[body] : undefined;
       if (!item || !rest || !this.scene.textures.exists(accKey(item, body, 'S'))) continue;
       const img = this.scene.add.image(this.sprite.x, this.sprite.y, accKey(item, body, 'S'));
-      this.worn.set(slot, { item, body, img, rest });
+      this.worn.set(slot, { item, body, img, rest, cell: acc.cell });
     }
     this.scene.events.off('postupdate', this.followWorn);
     if (this.worn.size) this.scene.events.on('postupdate', this.followWorn);
@@ -194,14 +194,14 @@ export class CatActor {
         w.img.setVisible(false);
         continue;
       }
-      const p = placeOnFrame(anchor, w.rest[dir], this.meta.cell, this.sprite.flipX);
+      const p = placeOnFrame(anchor, w.rest[dir], this.meta.cell, this.sprite.flipX, w.cell);
       w.img
         .setTexture(accKey(w.item, w.body, dir))
         .setVisible(true)
         .setFlipX(this.sprite.flipX)
         .setOrigin(p.originX, p.originY)
         .setRotation(p.rotation)
-        .setScale(k)
+        .setScale((k * this.meta.cell) / w.cell)
         .setAlpha(this.sprite.alpha)
         .setPosition(left + p.x * k, top + p.y * k)
         .setDepth(this.sprite.depth + (slot === 'head' ? 0.02 : 0.01));
