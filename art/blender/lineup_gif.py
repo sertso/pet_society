@@ -4,15 +4,26 @@ src, out = sys.argv[1], sys.argv[2]
 cats = ['ginger_tabby','smokey','midnight','tuxedo','cream_tabby','calico','silver_tabby','leopard','blue_british','siamese','snowball','maine_coon','lavender','mint','moon_cat']
 anim = sys.argv[3] if len(sys.argv) > 3 else 'walk'
 sheets = {}
+CELL = 192
+
+
+def cell_image(img, f):
+    """One frame back in its full cell (newer atlases are trimmed), at a common size."""
+    r, at, full = f['frame'], f['spriteSourceSize'], f['sourceSize']
+    out = Image.new('RGBA', (full['w'], full['h']))
+    out.paste(img.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h'])), (at['x'], at['y']))
+    return out.resize((CELL, CELL), Image.LANCZOS)
+
+
 for c in cats:
     p = os.path.join(src, c + '.json')
     if not os.path.exists(p): continue
     meta = json.load(open(p))
     img = Image.open(os.path.join(src, c + '.webp')).convert('RGBA')
     fr = sorted(k for k in meta['frames'] if k.startswith(f'{anim}_S_'))
-    sheets[c] = [img.crop((meta['frames'][k]['frame']['x'], meta['frames'][k]['frame']['y'], meta['frames'][k]['frame']['x'] + meta['frames'][k]['frame']['w'], meta['frames'][k]['frame']['y'] + meta['frames'][k]['frame']['h'])) for k in fr]
+    sheets[c] = [cell_image(img, meta['frames'][k]) for k in fr]
 n = max(len(v) for v in sheets.values())
-cell = next(iter(sheets.values()))[0].size[0]
+cell = CELL
 cols = 5; rows = (len(sheets) + cols - 1) // cols
 frames = []
 for i in range(n):
