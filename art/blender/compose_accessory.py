@@ -5,7 +5,8 @@ from PIL import Image
 
 def place(cat_img, acc_img, acc_anchor, frame_anchor):
     """acc_anchor: rest-pose anchor of the accessory render; frame_anchor: cat frame's anchor.
-    Both dicts with x, y (pixels) and angle (degrees, + = leaning right)."""
+    Both dicts with x, y (pixels) and angle (degrees, + = leaning right). Both pictures must have the same cell size:
+    scale the accessory and its anchor by cat cell / accessory cell first (moon_cat has 344 px cells)."""
     delta = frame_anchor['angle'] - acc_anchor['angle']
     moved = acc_img.rotate(-delta, resample=Image.BICUBIC, center=(acc_anchor['x'], acc_anchor['y']),
                            translate=(frame_anchor['x'] - acc_anchor['x'], frame_anchor['y'] - acc_anchor['y']))

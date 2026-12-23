@@ -2,7 +2,12 @@
 They are rendered once per direction at rest pose; the game places them on the
 per-frame head anchor from the cat atlas (x, y, angle)."""
 import math
+
+import bpy
+import numpy as np
+
 from . import lib
+from .soft import SoftCat
 
 
 def _head_frame(P):
@@ -53,39 +58,101 @@ def hat_flowers(P):  # flower crown
     return out
 
 
-# ---------- neck items (still authored in head space: they follow the head's tilt)
-def _neck(P):
-    (x, y, z), s = _head_frame(P)
-    return (x, y + 0.1, z - 0.25 * s), s
+# ---------- neck items (they follow the head bone, like the hats, but are cut to the shape of the soft chest)
+class _Chest:
+    """The chest surface of a body type, to lay cloth on."""
+
+    def __init__(self, P):
+        c = SoftCat.__new__(SoftCat)  # only the torso shape is needed: no rig, no materials
+        c.P, c.g, c.BL, c.hip = P, P['g'], P['bl'], 0.40 * P['leg']
+        self.cat = c
+        self.centre = np.array([0, -c.BL / 2 + 0.10, c.hip + 0.21])
+        self.tilt = -0.78  # the ring is low at the throat and high behind the head
+
+    def _hit(self, o, d):
+        """Outer surface point from o in direction d."""
+        t = np.linspace(0, 0.6, 1201)
+        p = [o[i] + d[i] * t for i in range(3)]
+        inside = np.where(self.cat._torso(p) < 0)[0]
+        return o + d * t[inside[-1]] if len(inside) else o
+
+    def ring(self, a, lift):
+        """Point on the neck ring; a = 0 is the throat, growing toward the cat's left."""
+        d = np.array([math.sin(a), -math.cos(a) * math.cos(self.tilt), math.cos(a) * math.sin(self.tilt)])
+        return self._hit(self.centre, d) + d * lift
+
+    def front(self, x, z, lift):
+        """Point on the front of the chest at (x, z)."""
+        d = np.array([0, -1.0, 0])
+        return self._hit(np.array([x, self.centre[1], z]), d) + d * lift
+
+    def band(self, name, r, m, lift):
+        n = 48
+        return lib.tube(name, [tuple(self.ring(i * math.tau / n, lift)) for i in range(n)], r, m, closed=True)
+
+    def cloth(self, name, outline, m, lift=0.022, thick=0.022, rows=12, cols=10):
+        """Cloth hanging from the ring: outline(v) = (left x, right x, drop) for v from 0 (top) to 1 (bottom)."""
+        verts, faces = [], []
+        for i in range(rows + 1):
+            x0, x1, drop = outline(i / rows)
+            for j in range(cols + 1):
+                x = x0 + (x1 - x0) * j / cols
+                top = self.ring(math.asin(max(-1, min(1, x / 0.24))), lift)
+                verts.append(tuple(self.front(x, top[2] - drop, lift)))
+        for i in range(rows):
+            for j in range(cols):
+                k = i * (cols + 1) + j
+                faces.append((k, k + 1, k + cols + 2, k + cols + 1))
+        me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces)
+        o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+        o.data.materials.append(m)
+        s = o.modifiers.new('thick', 'SOLIDIFY'); s.thickness = thick; s.offset = 0
+        s = o.modifiers.new('soft', 'SUBSURF'); s.levels = s.render_levels = 2
+        for f in me.polygons:
+            f.use_smooth = True
+        return o
 
 
 def neck_collar(P):  # red collar with a gold bell
-    (x, y, z), s = _neck(P)
-    return [lib.torus('collar', (x, y, z), 0.21 * s, 0.055, lib.mat('collar', '#d9534f', 0.5), rot=(-0.35, 0, 0)),
-            lib.sphere('bell', (x, y - 0.24 * s, z - 0.1), (0.085, 0.085, 0.085), lib.mat('gold', '#f1c04a', 0.3, metal=0.5))]
+    c = _Chest(P)
+    x, y, z = c.ring(0, 0.055)
+    return [c.band('collar', 0.034, lib.mat('collar', '#d9534f', 0.5), 0.012),
+            lib.sphere('bell', (x, y, z - 0.045), (0.062, 0.062, 0.062), lib.mat('gold', '#f1c04a', 0.3, metal=0.5)),
+            lib.sphere('slit', (x, y - 0.045, z - 0.072), (0.030, 0.026, 0.009), lib.mat('slit', '#6b4a1c', 0.6))]
 
 
-def neck_bandana(P):  # blue bandana: band + a triangle under the chin
-    (x, y, z), s = _neck(P)
-    blue = lib.banded('bandana', '#5b8fd1', '#4a7bbb', scale=14.0, direction='X', width=0.3)
-    return [lib.torus('band', (x, y, z), 0.21 * s, 0.05, blue, rot=(-0.35, 0, 0)),
-            lib.cone('tri', (x, y - 0.18 * s, z - 0.12), 0.22 * s, 0.3, blue, rot=(math.pi - 0.3, 0, 0), tip=0.01)]
+def neck_bandana(P):  # blue bandana: band + a triangle on the chest
+    c = _Chest(P)
+    blue = lib.mat('bandana', '#5b8fd1', 0.75)
+    w = 0.17
+
+    def tri(v):
+        return -w * (1 - v) - 0.012, w * (1 - v) + 0.012, 0.21 * v
+    dots = []
+    for x, d in ((0, 0.055), (-0.075, 0.045), (0.075, 0.045), (-0.037, 0.095), (0.037, 0.095), (0, 0.14)):
+        z = c.ring(math.asin(x / 0.24), 0.022)[2] - d
+        dots.append(lib.sphere('dot', tuple(c.front(x, z, 0.034)), (0.014, 0.008, 0.014), lib.mat('dot', '#f3f7ff', 0.7)))
+    return [c.band('band', 0.036, blue, 0.012), c.cloth('tri', tri, blue), *dots]
 
 
 def neck_scarf(P):  # chunky knitted scarf with a hanging end
-    (x, y, z), s = _neck(P)
-    knit = lib.banded('scarf', '#c8324a', '#f3e3c7', scale=9.0, direction='Z', width=0.5)
-    return [lib.torus('wrap', (x, y, z), 0.22 * s, 0.08, knit, rot=(-0.35, 0, 0)),
-            lib.box('end', (x + 0.1 * s, y - 0.24 * s, z - 0.18), (0.14, 0.06, 0.3), knit, 0.02, rot=(0.25, 0, 0.2))]
+    c = _Chest(P)
+    red, cream = lib.mat('scarf', '#c8324a', 0.85), lib.mat('scarf2', '#f3e3c7', 0.85)
+    end = []
+    for i in range(6):  # knitted stripes, one piece of cloth each
+        a, b = 0.045 * i, 0.045 * (i + 1)
+        end.append(c.cloth('end', lambda v, a=a, b=b: (0.035, 0.145, a + (b - a) * v), cream if i % 2 else red, lift=0.036, thick=0.04, rows=2, cols=5))
+    return [c.band('wrap', 0.062, red, 0.012), *end]
 
 
-def neck_bowtie(P):  # dapper black bow tie
-    (x, y, z), s = _neck(P)
+def neck_bowtie(P):  # dapper black bow tie on a thin band
+    c = _Chest(P)
     black = lib.mat('tie', '#2e2b33', 0.45)
-    cy, cz = y - 0.24 * s, z - 0.07
-    return [lib.cone('tieL', (x - 0.09, cy, cz), 0.09, 0.15, black, rot=(0, math.pi / 2, 0), tip=0.01),
-            lib.cone('tieR', (x + 0.09, cy, cz), 0.09, 0.15, black, rot=(0, -math.pi / 2, 0), tip=0.01),
-            lib.sphere('tieK', (x, cy - 0.015, cz), (0.045, 0.045, 0.045), black)]
+    x, y, z = c.ring(0, 0.045)
+    return [c.band('band', 0.02, black, 0.008),
+            lib.cone('tieL', (x - 0.075, y, z), 0.075, 0.14, black, rot=(0, math.pi / 2, 0), tip=0.02),
+            lib.cone('tieR', (x + 0.075, y, z), 0.075, 0.14, black, rot=(0, -math.pi / 2, 0), tip=0.02),
+            lib.sphere('tieK', (x, y - 0.015, z), (0.036, 0.036, 0.036), black)]
 
 
 ACCESSORIES = {'hat_beanie': hat_beanie, 'hat_crown': hat_crown, 'hat_bow': hat_bow, 'hat_flowers': hat_flowers,

@@ -8,9 +8,10 @@ Priority order. Take the top unblocked item. Mark blockers inline. Owner-only it
 3. ~~Design + art pipeline~~ DONE 2026-12-19: owner approved toy-like 3D renders from code-built Blender (art/blender). 15 MVP cats, 19 shared animations, 26 yard items, hat overlay.
 4. Balance simulation DONE (porchlings:simulate, docs/BALANCE.md). Owner kept the current pace (2026-12-19).
 5. ~~Laravel 13 API skeleton~~ DONE (server/): guest auth, ledger, catalog from config, visits/feed/collect, shop, yard place, Pest, CI. Google sign-in server side DONE (POST /auth/google, /auth/google/link; stores only Google `sub`), logout, DELETE /account. OAuth clients created by owner 2026-12-19 (ids in server/.env.example and client/.env.example; Android client has the debug SHA-1 only: add upload + Play signing SHA-1 before Play testing). Left: client sign-in via Credential Manager (`serverClientId` = web client id; not legacy GoogleSignIn); optional server nonce.
-6. Phaser + TS + Capacitor client skeleton: isometric yard scene + API client DONE (client/). Capacitor Android + CI debug APK DONE. All 15 MVP cat atlases (~4 MB each, ~60 MB) ship inside the app for now (plain git). Revisit before more cats: download on demand or Play Asset Delivery.
+6. Phaser + TS + Capacitor client skeleton: isometric yard scene + API client DONE (client/). Capacitor Android + CI debug APK DONE. All 15 MVP cat atlases (~2.5 MB each, ~38 MB) ship inside the app for now (plain git). Revisit before more cats: download on demand or Play Asset Delivery.
 
-6b. Graphics upgrade (owner request 2026-12-22): sharp canvas and the new soft Ginger model built (`art/blender/porch/soft.py`). After owner approval: the other 14 cats, then the yard (also re-render its 1200 px backgrounds bigger: they are still enlarged about 1.3x on a 3x phone).
+6b. Graphics upgrade (owner request 2026-12-22): sharp canvas and soft models for all 15 cats DONE 2026-12-23 (`art/blender/porch/soft.py`), hats and neck items refitted. Next, only after owner approval: the yard (also re-render its 1200 px backgrounds bigger: they are still enlarged about 1.3x on a 3x phone).
+6c. Bug (found by QA 2026-12-23, older than the graphics work): a tap on the "wants to live here!" dialog also reaches the coin behind it, so the player can lose the chance to buy a bed. Check the other HTML dialogs too (Phaser `input.windowEvents`?).
 
 ## P1: MVP
 7. Visits: /yard/tick, rarity roll, cat walk-in, feed choice, gold drop and collect.

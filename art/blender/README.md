@@ -4,25 +4,25 @@ Everything is built from code, so new cats, items and animations are cheap to ad
 
 - `porch/lib.py`: toy materials (plain, banded tabby, spotted), rounded primitives, iso camera, golden light.
 - `porch/rig.py`: the one shared cat skeleton (armature). Bone names are fixed; body types (standard, chubby, fluffy) only change proportions.
-- `porch/soft.py`: the soft one-piece body (v2 model). For every pose the whole cat is blended into one smooth surface (distance field + marching cubes), with a curved tail, mouth, whiskers and drawn closed eyes. Used by looks that have a `coat`; only Ginger so far, the other 14 wait for owner approval.
+- `porch/soft.py`: the soft one-piece body (v2 model). For every pose the whole cat is blended into one smooth surface (distance field + marching cubes), with a curved tail, mouth, whiskers and drawn closed eyes. Used by looks that have a `coat` (all 15 cats): `pattern` (tabby, solid, bicolor, patches, spots, points, stars) plus colours, see `SoftCat._read_coat`. The v1 fur stays only for the logo.
 - `porch/looks.py`: cat looks (body type + colors/patterns). **A new cat = one new entry.**
 - `porch/anims.py`: shared animations that move bones by name. **A new animation works on every cat.**
 - `render_cat.py`: renders one cat x animations x 2 directions (S, W; the game mirrors for E, N) + `meta.json` with the head anchor per frame (where hats and accessories attach).
-- `pack_atlas.py`: trims the frames (352 px cells: about one texture pixel per screen pixel on a 3x phone) and packs them, at most 4096 x 4096 px, into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
+- `pack_atlas.py`: trims the frames (352 px cells, 8 px smaller at a time when a cat does not fit: about one texture pixel per screen pixel on a 3x phone) and packs them, at most 4096 x 4096 px, into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
 - `porch/items.py` + `render_items.py`: yard items (beds per tier, food per tier, toys, decor, pickups) rendered as single iso sprites.
-- `porch/accessories.py` + `render_accessory.py` + `compose_accessory.py`: hats rendered once per body type and direction, placed on the per-frame head anchor (reference math for the client).
+- `porch/accessories.py` + `render_accessory.py` + `pack_accessories.py` + `compose_accessory.py`: hats and neck items rendered once per body type and direction (neck items are laid on the soft chest surface), placed on the per-frame head anchor (reference math for the client).
 - `yard_test_scene.py`: the approved yard diorama; `--game --left N --right N` (0-3 strips each side). `render_yards.sh` renders all 16 backgrounds + front overlays (convert to webp into client/public/assets/yard).
 
 ## Setup (cloud or local)
 Blender as a Python module: `uv venv -p 3.11 /opt/bpyenv && uv pip install --python /opt/bpyenv bpy scikit-image` (PyPI `bpy`, Blender 5.x).
 
 ```
-/opt/bpyenv/bin/python render_cat.py --cat ginger_tabby --dirs game --res 512 --samples 16 --out /tmp/raw/ginger_tabby
+/opt/bpyenv/bin/python render_cat.py --cat ginger_tabby --dirs game --res 416 --samples 20 --resume --out /tmp/raw/ginger_tabby
 python pack_atlas.py /tmp/raw/ginger_tabby /tmp/atlas
 python -m unittest test_pack_atlas
 ```
 `--dirs game` renders only what the game plays (`anims.GAME_DIRS`).
-Cost on 4 CPUs: v1 ~2.5 s per 384 px frame; v2 ~7 s per 512 px frame, so 30-60 minutes per cat. Split `--anims` over two processes writing to the same `--out`.
+Cost on 4 CPUs: ~3 s per 416 px frame, so about 15 minutes per cat (260 frames). Split `--anims` over three processes writing to the same `--out`; `--resume` continues an interrupted render; empty `--out` first if the model, look or settings changed.
 
 ## Notes for the game client
 - Directions E and N are S and W drawn mirrored (flipX). For mirrored frames use `x' = cell - x` and `angle' = -angle` for head anchors and the origin.

@@ -957,11 +957,11 @@ export class YardScene extends Phaser.Scene {
   }
 
   private drawShopButton() {
-    return this.pillButton(W - 70, 'Shop', 'toy_yarn', 0.16, () => this.openShop());
+    return this.pillButton(W - 70, 'Shop', 'toy_yarn', 41, () => this.openShop());
   }
 
   private drawCraftButton() {
-    return this.pillButton(W / 2, 'Make', 'icon:hat_beanie', 0.3, () => {
+    return this.pillButton(W / 2, 'Make', 'icon:hat_beanie', 38, () => {
       sfx.tap();
       openCraft(this.api, () => void this.refresh(), {
         left: () => this.state.ads?.token.left ?? 0,
@@ -972,18 +972,19 @@ export class YardScene extends Phaser.Scene {
   }
 
   private drawAlbumButton() {
-    return this.pillButton(70, 'Album', 'album_icon', 0.3, () => {
+    return this.pillButton(70, 'Album', 'album_icon', 58, () => {
       sfx.tap();
       openAlbum(() => this.api.album());
     });
   }
 
-  private pillButton(x: number, text: string, iconKey: string, iconScale: number, onClick: () => void) {
+  private pillButton(x: number, text: string, iconKey: string, iconWidth: number, onClick: () => void) {
     const g = this.add.graphics();
     g.fillStyle(0xc46f48, 1).fillRoundedRect(-52, -17, 104, 38, 19);
     g.fillStyle(0xf0a072, 1).fillRoundedRect(-52, -20, 104, 38, 19);
     g.fillStyle(0xffffff, 0.25).fillRoundedRect(-44, -17, 88, 12, 6);
-    const icon = this.add.image(-30, -2, iconKey).setScale(iconScale);
+    const icon = this.add.image(-30, -2, iconKey);
+    icon.setScale(iconWidth / icon.width); // game px, whatever the size of the picture
     const label = this.add.text(10, -1, text, { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setResolution(RENDER_SCALE);
     label.setShadow(0, 1, '#a85a36', 2);
     const btn = this.add.container(x, TRAY_BUTTONS_Y, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
