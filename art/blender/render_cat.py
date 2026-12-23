@@ -16,7 +16,7 @@ ap.add_argument('--cat', required=True); ap.add_argument('--anims', default=','.
 ap.add_argument('--dirs', default='S,W', help="'game' = only the directions the game plays (anims.GAME_DIRS)"); ap.add_argument('--out', required=True)
 ap.add_argument('--res', type=int, default=384); ap.add_argument('--samples', type=int, default=12)
 ap.add_argument('--threads', type=int, default=0, help='CPU threads (0 = all); with one process per core use 1')
-ap.add_argument('--resume', action='store_true', help='keep frames that an interrupted run already finished')
+ap.add_argument('--resume', action='store_true', help='keep frames that an interrupted run already finished (empty --out first if the model or settings changed)')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 DIRS = {'S': 0.0, 'W': -90.0}

@@ -1,7 +1,7 @@
 import json, os, tempfile, unittest
 from unittest import mock
 from PIL import Image
-from pack_atlas import MAX_SIDE, pack, shelves
+from pack_atlas import MAX_SIDE, clean_alpha, pack, shelves
 
 
 def write_raw(raw, anims, name='meta.json'):
@@ -77,6 +77,20 @@ class PackAtlasTest(unittest.TestCase):
                 fr = {n: (f['frame']['x'], f['frame']['y']) for n, f in json.load(fh)['frames'].items()}
             self.assertEqual(fr['eat_S_00'], fr['walk_S_00'])
             self.assertNotEqual(fr['walk_S_01'], fr['walk_S_00'])
+
+    def test_gives_up_when_nothing_fits(self):
+        with tempfile.TemporaryDirectory() as raw, tempfile.TemporaryDirectory() as out:
+            write_raw(raw, ['walk'])
+            with mock.patch('pack_atlas.MAX_SIDE', 5), self.assertRaises(SystemExit):
+                pack(raw, out, cell=100, width=300)
+
+    def test_haze_fades_and_the_rest_stays(self):
+        im = Image.new('RGBA', (5, 1))
+        im.putdata([(0, 0, 0, a) for a in (8, 16, 30, 48, 255)])
+        a = list(clean_alpha(im).getchannel('A').getdata())
+        self.assertEqual((a[0], a[1], a[4]), (0, 0, 255))
+        self.assertTrue(0 < a[2] < 22)  # partly faded
+        self.assertEqual(a[3], round(40 * 255 / 247))  # no longer touched
 
     def test_texture_limit(self):
         self.assertLessEqual(MAX_SIDE, 4096)

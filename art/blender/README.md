@@ -8,7 +8,7 @@ Everything is built from code, so new cats, items and animations are cheap to ad
 - `porch/looks.py`: cat looks (body type + colors/patterns). **A new cat = one new entry.**
 - `porch/anims.py`: shared animations that move bones by name. **A new animation works on every cat.**
 - `render_cat.py`: renders one cat x animations x 2 directions (S, W; the game mirrors for E, N) + `meta.json` with the head anchor per frame (where hats and accessories attach).
-- `pack_atlas.py`: trims the frames (352 px cells: about one texture pixel per screen pixel on a 3x phone) and packs them, at most 4096 x 4096 px, into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
+- `pack_atlas.py`: trims the frames (352 px cells, 8 px smaller at a time when a cat does not fit: about one texture pixel per screen pixel on a 3x phone) and packs them, at most 4096 x 4096 px, into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
 - `porch/items.py` + `render_items.py`: yard items (beds per tier, food per tier, toys, decor, pickups) rendered as single iso sprites.
 - `porch/accessories.py` + `render_accessory.py` + `pack_accessories.py` + `compose_accessory.py`: hats and neck items rendered once per body type and direction (neck items are laid on the soft chest surface), placed on the per-frame head anchor (reference math for the client).
 - `yard_test_scene.py`: the approved yard diorama; `--game --left N --right N` (0-3 strips each side). `render_yards.sh` renders all 16 backgrounds + front overlays (convert to webp into client/public/assets/yard).
@@ -22,7 +22,7 @@ python pack_atlas.py /tmp/raw/ginger_tabby /tmp/atlas
 python -m unittest test_pack_atlas
 ```
 `--dirs game` renders only what the game plays (`anims.GAME_DIRS`).
-Cost on 4 CPUs: ~3 s per 416 px frame, so about 15 minutes per cat (260 frames). Split `--anims` over three processes writing to the same `--out`; `--resume` continues an interrupted render.
+Cost on 4 CPUs: ~3 s per 416 px frame, so about 15 minutes per cat (260 frames). Split `--anims` over three processes writing to the same `--out`; `--resume` continues an interrupted render; empty `--out` first if the model, look or settings changed.
 
 ## Notes for the game client
 - Directions E and N are S and W drawn mirrored (flipX). For mirrored frames use `x' = cell - x` and `angle' = -angle` for head anchors and the origin.

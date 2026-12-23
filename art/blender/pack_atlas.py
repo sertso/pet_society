@@ -22,6 +22,7 @@ def clean_alpha(im):
 
 
 MAX_SIDE = 4096  # px: texture limit of older phones
+MIN_CELL = 64  # px: smaller than this means something is wrong with the frames
 TRIM_ALPHA = 6  # fainter pixels at the rim of a shadow are cut off with the empty border
 GAP = 2  # px between frames, so neighbours never bleed in
 EDGE_FADE = 24  # px: soft shadows reach the cell border; fade them out so no straight edge shows
@@ -108,6 +109,8 @@ def pack(raw, out, cell=352, width=MAX_SIDE, quality=90):
         if height <= MAX_SIDE:
             break
         cell -= 8
+        if cell < MIN_CELL:
+            raise SystemExit(f'{height} px high at {cell + 8} px cells: does not fit a {width} x {MAX_SIDE} px sheet')
     k = cell / meta['size']
     sheet = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     frames = {}
