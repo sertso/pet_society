@@ -1,5 +1,6 @@
 """Cat looks: only body type, colors and patterns. Adding a cat = adding an entry here.
-rarity and name are for the game catalog; the renderer ignores them."""
+rarity and name are for the game catalog; the renderer ignores them.
+A look with a `coat` (colours for soft.py) uses the soft one-piece model; the others still use the v1 model."""
 from . import lib
 
 
@@ -10,7 +11,8 @@ def _solid(c, rough=0.6):
 LOOKS = {
     # --- Common
     'ginger_tabby': dict(rarity='common', name='Ginger', body='standard',
-                         fur=lambda: lib.banded('fur', '#f0a05a', '#d97a3a'), belly='#fbf3e8'),
+                         fur=lambda: lib.banded('fur', '#f0a05a', '#d97a3a'), belly='#fbf3e8',  # v1 model: still used by the logo
+                         coat=dict(base='#f79c48', stripe='#d9641c', white='#fff7ec', ear='#f59a9c', blush='#f58c7c')),
     'smokey':       dict(rarity='common', name='Smokey', body='chubby', fur=_solid('#9a9aa6'), belly='#e9e7ee', eye='#e8c040'),
     'midnight':     dict(rarity='common', name='Midnight', body='standard', fur=_solid('#26262e', 0.5), eye='#c8d84a',
                          muzzle='#3a3a44', nose='#4a3a44'),

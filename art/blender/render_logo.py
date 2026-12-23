@@ -15,7 +15,8 @@ ap.add_argument('--headonly', type=int, default=0); ap.add_argument('--eyes', ty
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 sc = lib.reset()
-arm = rig.build(looks.LOOKS[args.cat], args.cat)
+# The logo and app icon were approved with the v1 model.
+arm = rig.build({k: v for k, v in looks.LOOKS[args.cat].items() if k != 'coat'}, args.cat)
 P = arm.pose.bones
 
 

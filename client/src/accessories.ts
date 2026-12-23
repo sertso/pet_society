@@ -41,9 +41,10 @@ export function loadAccessorySprites(scene: Phaser.Scene): Promise<AccMeta> {
 
 /**
  * Where an accessory goes on one frame: position of its rest anchor inside the cat cell (pixels),
- * rotation (radians, clockwise) and whether it is mirrored.
+ * rotation (radians, clockwise) and its origin. Accessory sprites can have another cell size than the cat
+ * (`accCell`): both cells show the same area, so draw the accessory scaled by cell / accCell.
  */
-export function placeOnFrame(frameAnchor: Anchor, rest: Anchor, cell: number, flip: boolean) {
+export function placeOnFrame(frameAnchor: Anchor, rest: Anchor, cell: number, flip: boolean, accCell = cell) {
   const fx = flip ? cell - frameAnchor.x : frameAnchor.x;
   const fa = flip ? -frameAnchor.angle : frameAnchor.angle;
   const ra = flip ? -rest.angle : rest.angle;
@@ -51,7 +52,7 @@ export function placeOnFrame(frameAnchor: Anchor, rest: Anchor, cell: number, fl
     x: fx,
     y: frameAnchor.y,
     rotation: Phaser.Math.DegToRad(fa - ra),
-    originX: (flip ? cell - rest.x : rest.x) / cell,
-    originY: rest.y / cell,
+    originX: (flip ? accCell - rest.x : rest.x) / accCell,
+    originY: rest.y / accCell,
   };
 }

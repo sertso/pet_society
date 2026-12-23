@@ -9,6 +9,7 @@ node scripts/screenshots.mjs out ginger_tabby   # phone-size Playwright run of t
 ```
 
 - `src/iso.ts`: the same isometric projection as the Blender renders, so sprites land on the yard render.
+- `src/resolution.ts`: the layout is 390 x 844 units, the canvas is drawn at the phone's real pixels (up to 3x); both cameras zoom by `RENDER_SCALE`. Pointer positions are canvas pixels.
 - `src/catSprite.ts`: loads a cat atlas on demand, registers the shared animations, walks cats on world paths. E/N directions are S/W mirrored.
 - `src/scenes/YardScene.ts`: the MVP loop: visitor walks in through the gate, waits, player picks food, cat eats, drops a coin, player taps it, cat leaves.
 - Assets in `public/assets` come from `art/blender` (yard background, item sprites, cat atlases).

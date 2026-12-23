@@ -17,10 +17,9 @@ import { AccMeta, Slot, accKey, loadAccessorySprites, placeOnFrame, preloadAcces
 import type { CatMeta } from '../catSprite';
 import { Pt, YardLayout, variantKey, yardLayout } from '../yardLayout';
 import * as sfx from '../sfx';
+import { CANVAS_SIZE, H, RENDER_SCALE, W } from '../resolution';
 import { adPrivacyRequired, offerAd, rewardText, showAdPrivacyOptions, watchAd } from '../ads';
 
-const W = 390;
-const H = 844;
 const BG_SCALE = 0.42;
 const BG_CENTER = { x: W / 2, y: 330 };
 const PX = YARD_PX_PER_UNIT * BG_SCALE; // screen px per world unit
@@ -34,8 +33,8 @@ const FOOD_CARD = { top: 738, h: 100 };
 // The front fences + gate (assets/yard/front_*.webp) are drawn over everything inside the yard.
 const FRONT_DEPTH = 2000;
 const HUD_DEPTH = 5000;
-// A press that moves less than this is a tap, more is a drag of the yard.
-const TAP_SLOP = 10;
+// A press that moves less than this is a tap, more is a drag of the yard (canvas pixels, like the pointer).
+const TAP_SLOP = 10 * RENDER_SCALE;
 // Two-finger zoom range (owner: zoom, but not too much).
 const ZOOM_MIN = 0.8;
 const ZOOM_MAX = 1.6;
@@ -192,7 +191,10 @@ export class YardScene extends Phaser.Scene {
 
     if (import.meta.env.DEV) {
       // Test hooks for scripts/screenshots-*.mjs (dev builds only).
-      const onPage = (o: { x: number; y: number }) => this.toPage(o.x - this.cameras.main.scrollX, o.y);
+      const onPage = (o: { x: number; y: number }) => {
+        const cam = this.cameras.main;
+        return this.toPage((o.x - cam.worldView.x) * cam.zoom, (o.y - cam.worldView.y) * cam.zoom);
+      };
       const residentAt = () => {
         const r = this.residents.values().next().value;
         return r ? onPage({ x: r.actor.sprite.x, y: r.actor.sprite.y - 20 }) : null;
@@ -209,7 +211,7 @@ export class YardScene extends Phaser.Scene {
           const g = this.giftImages.values().next().value;
           return g ? onPage(g) : null;
         },
-        scrollTo: (x: number) => this.cameras.main.setScroll(x, 0),
+        scrollTo: (x: number) => this.cameras.main.centerOn(x + W / 2, H / 2),
         zoom: (z: number) => this.setZoom(z),
         coin: () => {
           const v = [...this.visitors.values()].find((x) => x.coin);
@@ -248,7 +250,10 @@ export class YardScene extends Phaser.Scene {
    */
   private setupCameraControls() {
     const cam = this.cameras.main;
-    const hudCam = this.cameras.add(0, 0, W, H, false, 'hud');
+    // One game unit is RENDER_SCALE canvas pixels on both cameras.
+    cam.setZoom(RENDER_SCALE).centerOn(W / 2, H / 2);
+    const hudCam = this.cameras.add(0, 0, CANVAS_SIZE.width, CANVAS_SIZE.height, false, 'hud');
+    hudCam.setOrigin(0, 0).setZoom(RENDER_SCALE);
     this.events.on(Phaser.Scenes.Events.PRE_RENDER, () => {
       for (const o of this.children.list) {
         const so = o as Phaser.GameObjects.GameObject & { scrollFactorX?: number };
@@ -263,7 +268,7 @@ export class YardScene extends Phaser.Scene {
       const down = pointers();
       if (down.length === 2) {
         const d = Phaser.Math.Distance.BetweenPoints(down[0].position, down[1].position);
-        if (!pinch) pinch = { dist: Math.max(d, 1), zoom: cam.zoom };
+        if (!pinch) pinch = { dist: Math.max(d, 1), zoom: cam.zoom / RENDER_SCALE };
         this.setZoom((pinch.zoom * d) / pinch.dist);
         this.lastPinch = this.time.now;
         return;
@@ -279,13 +284,15 @@ export class YardScene extends Phaser.Scene {
     this.input.on('pointerdown', () => {
       if (pointers().length < 2) pinch = null;
     });
-    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.setZoom(cam.zoom * (dy > 0 ? 0.9 : 1.1)));
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.setZoom((cam.zoom / RENDER_SCALE) * (dy > 0 ? 0.9 : 1.1)));
   }
 
+  /** `z` is the player's zoom (1 = the default view). */
   private setZoom(z: number) {
-    this.cameras.main.setZoom(Phaser.Math.Clamp(z, ZOOM_MIN, ZOOM_MAX));
+    this.cameras.main.setZoom(Phaser.Math.Clamp(z, ZOOM_MIN, ZOOM_MAX) * RENDER_SCALE);
   }
 
+  /** Canvas pixels to page pixels. */
   private toPage(x: number, y: number) {
     const scale = this.scale.displayScale;
     const bounds = this.game.canvas.getBoundingClientRect();
@@ -293,7 +300,7 @@ export class YardScene extends Phaser.Scene {
   }
 
   private text(x: number, y: number, s: string, size: number) {
-    return this.add.text(x, y, s, { fontFamily: 'system-ui, sans-serif', fontSize: `${size}px`, color: '#5a3a28', align: 'center' }).setOrigin(0.5);
+    return this.add.text(x, y, s, { fontFamily: 'system-ui, sans-serif', fontSize: `${size}px`, color: '#5a3a28', align: 'center' }).setOrigin(0.5).setResolution(RENDER_SCALE);
   }
 
   private toScreen = (x: number, y: number) => {
@@ -780,7 +787,9 @@ export class YardScene extends Phaser.Scene {
     return (ctx: CanvasRenderingContext2D, i: number, size: number) => {
       const f = tex.get(`${CARD_ANIM}_S_${String(i).padStart(2, '0')}`);
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, size, size);
+      // Trimmed frames keep their place inside the full cell.
+      const s = size / f.realWidth;
+      ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x * s, f.y * s, f.cutWidth * s, f.cutHeight * s);
       const anchor = meta?.anims[CARD_ANIM]?.dirs?.S?.head_anchor[i];
       if (!anchor || !acc || !meta) return;
       const k = size / meta.cell;
@@ -788,11 +797,12 @@ export class YardScene extends Phaser.Scene {
         const key = accKey(item, body, 'S');
         if (!this.textures.exists(key)) continue;
         const rest = acc.items[item][body].S;
-        const p = placeOnFrame(anchor, rest, meta.cell, false);
+        const p = placeOnFrame(anchor, rest, meta.cell, false, acc.cell);
+        const ka = size / acc.cell;
         ctx.save();
         ctx.translate(p.x * k, p.y * k);
         ctx.rotate(p.rotation);
-        ctx.drawImage(this.textures.get(key).getSourceImage() as CanvasImageSource, -rest.x * k, -rest.y * k, meta.cell * k, meta.cell * k);
+        ctx.drawImage(this.textures.get(key).getSourceImage() as CanvasImageSource, -rest.x * ka, -rest.y * ka, size, size);
         ctx.restore();
       }
     };
@@ -974,7 +984,7 @@ export class YardScene extends Phaser.Scene {
     g.fillStyle(0xf0a072, 1).fillRoundedRect(-52, -20, 104, 38, 19);
     g.fillStyle(0xffffff, 0.25).fillRoundedRect(-44, -17, 88, 12, 6);
     const icon = this.add.image(-30, -2, iconKey).setScale(iconScale);
-    const label = this.add.text(10, -1, text, { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
+    const label = this.add.text(10, -1, text, { fontFamily: 'system-ui, sans-serif', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5).setResolution(RENDER_SCALE);
     label.setShadow(0, 1, '#a85a36', 2);
     const btn = this.add.container(x, TRAY_BUTTONS_Y, [g, icon, label]).setSize(104, 40).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => this.tweens.add({ targets: btn, scale: 0.93, yoyo: true, duration: 80 }));
@@ -1297,5 +1307,3 @@ export class YardScene extends Phaser.Scene {
     }
   }
 }
-
-export const GAME_SIZE = { width: W, height: H };

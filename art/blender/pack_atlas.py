@@ -1,8 +1,8 @@
 """Pack raw frames from render_cat.py into one WebP atlas + Phaser JSON (hash format).
 Runs with normal Python + Pillow (not Blender).
-Usage: python pack_atlas.py RAW_DIR OUT_DIR [--cell 192]"""
-import json, os, sys, math, argparse
-from PIL import Image
+Usage: python pack_atlas.py RAW_DIR OUT_DIR [--cell 352]"""
+import json, os, argparse
+from PIL import Image, ImageChops
 
 
 ALPHA_FLOOR = 8  # the shadow catcher leaves a faint alpha haze over the whole cell; it shows as a box in game
@@ -14,42 +14,77 @@ def clean_alpha(im):
     return Image.merge('RGBA', (r, g, b, a))
 
 
+MAX_SIDE = 4096  # px: texture limit of older phones
+TRIM_ALPHA = 6  # fainter pixels at the rim of a shadow are cut off with the empty border
+GAP = 2  # px between frames, so neighbours never bleed in
 EDGE_FADE = 24  # px: soft shadows reach the cell border; fade them out so no straight edge shows
 
 
-def fade_cell_edges(sheet, cell):
-    """Multiply alpha by a mask that falls to 0 at every cell border."""
+def fade_cell_edges(im):
+    """Multiply alpha by a mask that falls to 0 at the borders of one cell."""
+    cell = im.width
     ramp = [min(1.0, (min(i, cell - 1 - i) + 0.5) / EDGE_FADE) for i in range(cell)]
-    tile = Image.new('L', (cell, cell))
-    tile.putdata([round(255 * ramp[x] * ramp[y]) for y in range(cell) for x in range(cell)])
-    mask = Image.new('L', sheet.size)
-    for y in range(0, sheet.size[1], cell):
-        for x in range(0, sheet.size[0], cell):
-            mask.paste(tile, (x, y))
-    r, g, b, a = sheet.split()
-    from PIL import ImageChops
+    mask = Image.new('L', (cell, cell))
+    mask.putdata([round(255 * ramp[x] * ramp[y]) for y in range(cell) for x in range(cell)])
+    r, g, b, a = im.split()
     return Image.merge('RGBA', (r, g, b, ImageChops.multiply(a, mask)))
 
 
-def pack(raw, out, cell=192, cols=16, quality=90):
-    meta = json.load(open(os.path.join(raw, 'meta.json')))
+def load_meta(raw):
+    """meta.json, or the meta_*.json parts of a render split over several processes."""
+    files = sorted(f for f in os.listdir(raw) if f.startswith('meta') and f.endswith('.json'))
+    if not files:
+        raise SystemExit(f'no meta*.json in {raw}')
+    meta = None
+    for f in files:
+        with open(os.path.join(raw, f)) as fh:
+            part = json.load(fh)
+        if meta is None:
+            meta = part
+            continue
+        if any(part[k] != meta[k] for k in ('cat', 'size', 'origin')):
+            raise SystemExit(f'{f} belongs to another render')
+        meta['anims'].update(part['anims'])
+    return meta
+
+
+def shelves(sizes, width):
+    """Place boxes {name: (w, h)} on shelves, tallest first. Returns positions and the used height."""
+    pos, x, y, row = {}, 0, 0, 0
+    for n, (w, h) in sorted(sizes.items(), key=lambda kv: (-kv[1][1], kv[0])):
+        if x + w > width:
+            x, y, row = 0, y + row + GAP, 0
+        pos[n] = (x, y)
+        x += w + GAP
+        row = max(row, h)
+    return pos, y + row
+
+
+def pack(raw, out, cell=352, width=MAX_SIDE, quality=90):
+    """Frames are trimmed to their visible pixels: big cells without paying memory for empty borders."""
+    meta = load_meta(raw)
     k = cell / meta['size']
-    names = []
+    images, box = {}, {}
     for an, a in meta['anims'].items():
         for d in a['dirs']:
-            names += [f'{an}_{d}_{f:02d}' for f in range(a['frames'])]
-    rows = math.ceil(len(names) / cols)
-    sheet = Image.new('RGBA', (cols * cell, rows * cell), (0, 0, 0, 0))
+            for f in range(a['frames']):
+                n = f'{an}_{d}_{f:02d}'
+                im = Image.open(os.path.join(raw, n + '.png')).convert('RGBA').resize((cell, cell), Image.LANCZOS)
+                im = fade_cell_edges(clean_alpha(im))
+                box[n] = im.getchannel('A').point(lambda v: 255 if v > TRIM_ALPHA else 0).getbbox() or (0, 0, 1, 1)
+                images[n] = im.crop(box[n])
+    pos, height = shelves({n: im.size for n, im in images.items()}, width)
+    if height > MAX_SIDE:
+        raise SystemExit(f'{height} px high: over the {MAX_SIDE} px texture limit of older phones; use a smaller --cell')
+    sheet = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     frames = {}
-    for i, n in enumerate(names):
-        im = Image.open(os.path.join(raw, n + '.png')).convert('RGBA').resize((cell, cell), Image.LANCZOS)
-        x, y = (i % cols) * cell, (i // cols) * cell
-        sheet.alpha_composite(im, (x, y))
-        frames[n] = dict(frame=dict(x=x, y=y, w=cell, h=cell), rotated=False, trimmed=False,
-                         spriteSourceSize=dict(x=0, y=0, w=cell, h=cell), sourceSize=dict(w=cell, h=cell))
+    for n, im in images.items():
+        (x, y), b = pos[n], box[n]
+        sheet.paste(im, (x, y))
+        frames[n] = dict(frame=dict(x=x, y=y, w=im.width, h=im.height), rotated=False, trimmed=True,
+                         spriteSourceSize=dict(x=b[0], y=b[1], w=im.width, h=im.height), sourceSize=dict(w=cell, h=cell))
     os.makedirs(out, exist_ok=True)
     img = f"{meta['cat']}.webp"
-    sheet = fade_cell_edges(clean_alpha(sheet), cell)
     sheet.save(os.path.join(out, img), 'WEBP', quality=quality, method=6)
     anims = {}
     for an, a in meta['anims'].items():
@@ -59,12 +94,14 @@ def pack(raw, out, cell=192, cols=16, quality=90):
     doc = dict(frames=frames, meta=dict(image=img, size=dict(w=sheet.width, h=sheet.height), scale='1',
                porchlings=dict(cat=meta['cat'], cell=cell, origin=[round(c * k, 1) for c in meta['origin']],
                                mirror_for={'E': 'S', 'N': 'W'}, anims=anims)))
-    json.dump(doc, open(os.path.join(out, f"{meta['cat']}.json"), 'w'))
-    return os.path.join(out, img), len(names)
+    with open(os.path.join(out, f"{meta['cat']}.json"), 'w') as fh:
+        json.dump(doc, fh)
+    print(f'{sheet.width} x {sheet.height} px, {sheet.width * sheet.height * 4 / 2 ** 20:.0f} MB in GPU memory')
+    return os.path.join(out, img), len(images)
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--cell', type=int, default=192)
+    ap = argparse.ArgumentParser(); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--cell', type=int, default=352)
     a = ap.parse_args()
     p, n = pack(a.raw, a.out, a.cell)
     print(p, n, 'frames', os.path.getsize(p) // 1024, 'KB')
