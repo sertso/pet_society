@@ -6,12 +6,19 @@ from PIL import Image, ImageChops
 
 
 ALPHA_FLOOR = 8  # the shadow catcher leaves a faint alpha haze over the whole cell; it shows as a box in game
+HAZE = (16, 48)  # dark cats leave a wider, still barely visible haze: fade it out softly between these values
+
+
+def _clean(v):
+    if v <= ALPHA_FLOOR:
+        return 0
+    t = min(1.0, max(0.0, (v - HAZE[0]) / (HAZE[1] - HAZE[0])))
+    return round((v - ALPHA_FLOOR) * 255 / (255 - ALPHA_FLOOR) * t * t * (3 - 2 * t))
 
 
 def clean_alpha(im):
     r, g, b, a = im.split()
-    a = a.point(lambda v: 0 if v <= ALPHA_FLOOR else round((v - ALPHA_FLOOR) * 255 / (255 - ALPHA_FLOOR)))
-    return Image.merge('RGBA', (r, g, b, a))
+    return Image.merge('RGBA', (r, g, b, a.point(_clean)))
 
 
 MAX_SIDE = 4096  # px: texture limit of older phones
