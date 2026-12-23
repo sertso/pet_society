@@ -1,9 +1,10 @@
 #!/bin/sh
 # All 16 yard expansion variants (left 0-3 = extra bowls, right 0-3 = extra bed spots), two layers each, into the client.
-# Usage: ./render_yards.sh [work dir]   About an hour on 4 CPU cores. Run again to continue: finished layers are skipped.
+# Usage: ./render_yards.sh [work dir]   About an hour on 4 CPU cores. Run again to continue: layers
+# finished with the present scene code are skipped (the work folder is named after its checksum).
 cd "$(dirname "$0")" || exit 1
 PY=${PY:-/opt/bpyenv/bin/python}
-WORK=${1:-/tmp/yard}
+WORK=${1:-/tmp/yard}/$(cat porch/yard.py porch/lib.py render_yard.py | cksum | cut -d" " -f1)
 export PY WORK
 mkdir -p "$WORK"
 for l in 0 1 2 3; do for r in 0 1 2 3; do echo "yard $l $r"; echo "front $l $r"; done; done |

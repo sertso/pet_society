@@ -237,7 +237,7 @@ class Yard:
                 x, y = (i + r.uniform(-0.45, 0.45)) * cell, (j + r.uniform(-0.45, 0.45)) * cell
                 if not (-2.72 < x < self.xmax - 0.06 and self.ymin + 0.06 < y < 2.7):
                     continue
-                if x < -0.1 and y > 0.42 and x < -0.15 or any((x - a) ** 2 + (y - b) ** 2 < c * c for a, b, c in clear):
+                if x < -0.15 and y > 0.42 or any((x - a) ** 2 + (y - b) ** 2 < c * c for a, b, c in clear):
                     continue  # porch, stones, bowls
                 rim = min(x + 2.8, 2.8 - y, abs(x - self.xf), abs(y - self.yf))
                 p = 0.75 if rim < 0.22 else 0.35 if rim < 0.5 else 0.15
