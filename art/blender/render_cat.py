@@ -6,6 +6,7 @@ Directions: S (faces down-left on screen) and W (faces up-left). The game mirror
 import sys, os, json, math, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+import numpy as np
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 from porch import lib, rig, anims, looks
@@ -14,16 +15,42 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--cat', required=True); ap.add_argument('--anims', default=','.join(anims.ANIMS))
 ap.add_argument('--dirs', default='S,W', help="'game' = only the directions the game plays (anims.GAME_DIRS)"); ap.add_argument('--out', required=True)
 ap.add_argument('--res', type=int, default=384); ap.add_argument('--samples', type=int, default=12)
+ap.add_argument('--threads', type=int, default=0, help='CPU threads (0 = all); with one process per core use 1')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 DIRS = {'S': 0.0, 'W': -90.0}
 sc = lib.reset()
 arm = rig.build(looks.LOOKS[args.cat], args.cat)
 P = arm.pose.bones
-bpy.ops.mesh.primitive_plane_add(size=8); bpy.context.object.is_shadow_catcher = True
+bpy.ops.mesh.primitive_plane_add(size=5); bpy.context.object.is_shadow_catcher = True
 cam = lib.iso_camera(sc, (0, 0, 0.45), 2.4)
 lib.golden_light(sc); lib.render_settings(sc, args.res, args.samples)
+# Hundreds of frames of the same scene: keep what does not change, stop early on pixels that are already clean.
+sc.render.use_persistent_data = True
+sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.03; sc.cycles.adaptive_min_samples = 6
+sc.cycles.denoising_prefilter = 'FAST'
+if args.threads:
+    sc.render.threads_mode = 'FIXED'; sc.render.threads = args.threads
 os.makedirs(args.out, exist_ok=True)
+
+
+def render(path):
+    """Find the used part of the cell with a tiny quick render, then render only that part.
+    The rest stays empty; it is only the faint shadow haze that pack_atlas.py removes anyway."""
+    r, tiny = sc.render, 104
+    r.use_border = False; r.resolution_x = r.resolution_y = tiny
+    sc.cycles.samples, sc.cycles.use_denoising = 6, False
+    r.filepath = path; bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(path); a = np.array(im.pixels[:]).reshape(tiny, tiny, 4)[..., 3]; bpy.data.images.remove(im)
+    a = np.pad(a, 1, mode='edge')
+    a = sum(a[1 + j:tiny + 1 + j, 1 + i:tiny + 1 + i] for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9
+    ys, xs = np.where(a > 0.02)
+    m = 3
+    r.border_min_x, r.border_max_x = max(0, xs.min() - m) / tiny, min(tiny, xs.max() + 1 + m) / tiny
+    r.border_min_y, r.border_max_y = max(0, ys.min() - m) / tiny, min(tiny, ys.max() + 1 + m) / tiny
+    r.use_border = True; r.resolution_x = r.resolution_y = args.res
+    sc.cycles.samples, sc.cycles.use_denoising = args.samples, True
+    bpy.ops.render.render(write_still=True)
 
 
 def px(world):
@@ -49,8 +76,7 @@ for name in args.anims.split(','):
             t2, b2 = px(top), px(base)
             ang = math.degrees(math.atan2(t2[0] - b2[0], b2[1] - t2[1]))  # 0 = upright, + = leaning right
             heads[d].append(dict(x=t2[0], y=t2[1], angle=round(ang, 1)))
-            sc.render.filepath = os.path.join(args.out, f'{name}_{d}_{f:02d}.png')
-            bpy.ops.render.render(write_still=True)
+            render(os.path.join(args.out, f'{name}_{d}_{f:02d}.png'))
     meta['anims'][name] = dict(fps=a['fps'], loop=a['loop'], frames=a['frames'], dirs={d: dict(head_anchor=heads[d]) for d in dirs})
 json.dump(meta, open(os.path.join(args.out, f"meta_{args.anims.split(',')[0]}.json"), 'w'), indent=1)
 print('DONE', args.cat)
