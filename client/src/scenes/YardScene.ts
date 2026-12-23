@@ -20,7 +20,7 @@ import * as sfx from '../sfx';
 import { CANVAS_SIZE, H, RENDER_SCALE, W } from '../resolution';
 import { adPrivacyRequired, offerAd, rewardText, showAdPrivacyOptions, watchAd } from '../ads';
 
-const BG_SCALE = 0.42;
+const BG_SCALE = 0.28;
 const BG_CENTER = { x: W / 2, y: 330 };
 const PX = YARD_PX_PER_UNIT * BG_SCALE; // screen px per world unit
 

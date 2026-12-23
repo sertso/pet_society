@@ -11,7 +11,7 @@ Everything is built from code, so new cats, items and animations are cheap to ad
 - `pack_atlas.py`: trims the frames (352 px cells, 8 px smaller at a time when a cat does not fit: about one texture pixel per screen pixel on a 3x phone) and packs them, at most 4096 x 4096 px, into a WebP atlas + Phaser JSON (hash format) with fps, loop and head anchors under `meta.porchlings`.
 - `porch/items.py` + `render_items.py`: yard items (beds per tier, food per tier, toys, decor, pickups) rendered as single iso sprites.
 - `porch/accessories.py` + `render_accessory.py` + `pack_accessories.py` + `compose_accessory.py`: hats and neck items rendered once per body type and direction (neck items are laid on the soft chest surface), placed on the per-frame head anchor (reference math for the client).
-- `yard_test_scene.py`: the approved yard diorama; `--game --left N --right N` (0-3 strips each side). `render_yards.sh` renders all 16 backgrounds + front overlays (convert to webp into client/public/assets/yard).
+- `porch/yard.py`: the yard diorama. `render_yard.py --left N --right N [--front]` (0-3 strips each side) renders one layer; `--crop` renders a part for a quick look. `render_yards.sh` renders all 16 backgrounds + front overlays and writes the webp files into client/public/assets/yard (about an hour, resumable).
 
 ## Setup (cloud or local)
 Blender as a Python module: `uv venv -p 3.11 /opt/bpyenv && uv pip install --python /opt/bpyenv bpy scikit-image` (PyPI `bpy`, Blender 5.x).
