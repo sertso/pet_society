@@ -22,6 +22,6 @@ describe('cat atlases', () => {
         for (let i = 0; i < n; i++) expect(doc.frames, `${anim} ${d} ${i}`).toHaveProperty(`${anim}_${d}_${String(i).padStart(2, '0')}`);
       }
     }
-    expect(Math.max(doc.meta.size.w, doc.meta.size.h)).toBeLessThanOrEqual(5760);
+    expect(Math.max(doc.meta.size.w, doc.meta.size.h)).toBeLessThanOrEqual(4096);
   });
 });

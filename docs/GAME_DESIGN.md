@@ -66,7 +66,7 @@ Satisfaction on each visit depends on food tier minus cat tier (tiers 1-5):
 ## Dress-up (built 2026-12-19)
 - Each resident wears one head item (shop tab Accessories, type `accessory`) and one neck item (tab Clothes, type `clothing`). Cosmetic only; gold prices in `catalog.accessory` / `catalog.clothing`.
 - Owned items live in the inventory; wearing takes one out, swapping or taking off puts it back; a cat that leaves (let go or decay) gives its items back. `PATCH /cats/{cat} {head, neck}`.
-- Art: `art/blender/porch/accessories.py` (built in head-bone space), `render_accessory.py` (cat body as holdout so hidden parts are cut), `pack_accessories.py` (192 px sprites + anchors + shop icons). The client moves each sprite from its rest head anchor to every frame's head anchor, so one sprite per body type and direction fits all 19 animations.
+- Art: `art/blender/porch/accessories.py` (built in head-bone space), `render_accessory.py` (cat body as holdout so hidden parts are cut), `pack_accessories.py` (352 px sprites + anchors + shop icons). The client moves each sprite from its rest head anchor to every frame's head anchor, so one sprite per body type and direction fits all 19 animations.
 - Sleeping: residents hop into their bed and lie down with z's; beds have a front layer (`render_bed_fronts.py`).
 
 ## Yard

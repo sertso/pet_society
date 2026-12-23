@@ -10,23 +10,23 @@ from porch import lib, rig, accessories
 
 ap = argparse.ArgumentParser(); ap.add_argument('--item', required=True); ap.add_argument('--body', default='standard')
 ap.add_argument('--icon', action='store_true', help='cat hidden, S only, for shop icons');
-ap.add_argument('--out', required=True); ap.add_argument('--res', type=int, default=384); ap.add_argument('--samples', type=int, default=16)
+ap.add_argument('--out', required=True); ap.add_argument('--res', type=int, default=416); ap.add_argument('--samples', type=int, default=16)
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 sc = lib.reset()
-arm = rig.build(dict(body=args.body, fur=lambda: lib.mat('fur', '#888888')), 'cat')
+arm = rig.build(dict(body=args.body, coat=dict(base='#888888')), 'cat')
+rig.clear_pose(arm); rig.soft_update(arm, 'look_around', 0)  # standing, looking ahead
 # The cat's own body is a holdout: it renders transparent but hides the parts of the accessory
 # behind the head or neck (the back of a collar), so the sprite can be drawn over any cat frame.
 hold = bpy.data.materials.new('holdout'); hold.use_nodes = True
 _nt = hold.node_tree; _nt.nodes.clear()
 _nt.links.new(_nt.nodes.new('ShaderNodeHoldout').outputs[0], _nt.nodes.new('ShaderNodeOutputMaterial').inputs[0])
+body = rig.soft_body(arm)
 for o in bpy.data.objects:
-    if o.parent == arm and o.type == 'MESH':
-        if args.icon:
-            o.hide_render = True
-            continue
-        o.data.materials.clear(); o.data.materials.append(hold)
-        o.visible_shadow = False
+    if o.parent == arm and (o != body or args.icon):
+        o.hide_render = True  # eyes, whiskers and so on hide nothing
+body.data.materials.clear(); body.data.materials.append(hold)
+body.visible_shadow = False
 objs = accessories.ACCESSORIES[args.item](rig.BODY_TYPES[args.body])
 bpy.context.view_layer.update()
 for o in objs:

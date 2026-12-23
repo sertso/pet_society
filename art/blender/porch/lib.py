@@ -132,11 +132,12 @@ def capsule(name, a, b, r, m):
     return [o] + caps
 
 
-def tube(name, pts, r, m):
+def tube(name, pts, r, m, closed=False):
     cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 6
     sp = cu.splines.new('BEZIER'); sp.bezier_points.add(len(pts) - 1)
     for bp, p in zip(sp.bezier_points, pts):
         bp.co = p; bp.handle_left_type = bp.handle_right_type = 'AUTO'
+    sp.use_cyclic_u = closed
     cu.use_fill_caps = True
     o = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(o); o.data.materials.append(m)
     return o

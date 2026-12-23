@@ -16,6 +16,7 @@ ap.add_argument('--cat', required=True); ap.add_argument('--anims', default=','.
 ap.add_argument('--dirs', default='S,W', help="'game' = only the directions the game plays (anims.GAME_DIRS)"); ap.add_argument('--out', required=True)
 ap.add_argument('--res', type=int, default=384); ap.add_argument('--samples', type=int, default=12)
 ap.add_argument('--threads', type=int, default=0, help='CPU threads (0 = all); with one process per core use 1')
+ap.add_argument('--resume', action='store_true', help='keep frames that an interrupted run already finished')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 DIRS = {'S': 0.0, 'W': -90.0}
@@ -53,6 +54,16 @@ def render(path):
     bpy.ops.render.render(write_still=True)
 
 
+def finished(path):
+    """True for a full-size frame (an interrupted one is missing, tiny or unreadable)."""
+    if not (args.resume and os.path.exists(path)):
+        return False
+    im = bpy.data.images.load(path)
+    ok = tuple(im.size) == (args.res, args.res)
+    bpy.data.images.remove(im)
+    return ok
+
+
 def px(world):
     v = world_to_camera_view(sc, cam, world)
     return [round(v.x * args.res, 1), round((1 - v.y) * args.res, 1)]
@@ -66,7 +77,10 @@ for name in args.anims.split(','):
     for f in range(a['frames']):
         rig.clear_pose(arm)
         a['pose'](P, f / a['frames'], arm['hip'])
-        rig.soft_update(arm, name, f / a['frames'])
+        files = {d: os.path.join(args.out, f'{name}_{d}_{f:02d}.png') for d in dirs}
+        todo = [d for d in dirs if not finished(files[d])]
+        if todo:
+            rig.soft_update(arm, name, f / a['frames'])
         for d in dirs:
             arm.rotation_euler = (0, 0, math.radians(DIRS[d]))
             bpy.context.view_layer.update()
@@ -76,7 +90,8 @@ for name in args.anims.split(','):
             t2, b2 = px(top), px(base)
             ang = math.degrees(math.atan2(t2[0] - b2[0], b2[1] - t2[1]))  # 0 = upright, + = leaning right
             heads[d].append(dict(x=t2[0], y=t2[1], angle=round(ang, 1)))
-            render(os.path.join(args.out, f'{name}_{d}_{f:02d}.png'))
+            if d in todo:
+                render(files[d])
     meta['anims'][name] = dict(fps=a['fps'], loop=a['loop'], frames=a['frames'], dirs={d: dict(head_anchor=heads[d]) for d in dirs})
 json.dump(meta, open(os.path.join(args.out, f"meta_{args.anims.split(',')[0]}.json"), 'w'), indent=1)
 print('DONE', args.cat)

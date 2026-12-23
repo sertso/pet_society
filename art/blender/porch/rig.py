@@ -139,3 +139,8 @@ def build(look, name='cat', voxel=0.010):
 def clear_pose(arm):
     for pb in arm.pose.bones:
         pb.rotation_euler = (0, 0, 0); pb.location = (0, 0, 0); pb.scale = (1, 1, 1)
+
+
+def soft_body(arm):
+    """The one-piece body mesh of a soft cat (after the first soft_update)."""
+    return SOFT[arm.name].body

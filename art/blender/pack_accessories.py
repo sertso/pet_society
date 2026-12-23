@@ -1,12 +1,12 @@
-"""Pack render_accessory.py output for the game: each sprite scaled to the cat atlas cell (192 px)
+"""Pack render_accessory.py output for the game: each sprite scaled to the cat atlas cell (352 px)
 and one accessories.json with the rest-pose head anchor per item, body type and direction.
-Usage: python pack_accessories.py RAW_DIR OUT_DIR [--cell 192]"""
+Usage: python pack_accessories.py RAW_DIR OUT_DIR [--cell 352]"""
 import json, sys, pathlib
 from PIL import Image
 from pack_atlas import clean_alpha
 
 raw, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-cell = int(sys.argv[sys.argv.index('--cell') + 1]) if '--cell' in sys.argv else 192
+cell = int(sys.argv[sys.argv.index('--cell') + 1]) if '--cell' in sys.argv else 352
 out.mkdir(parents=True, exist_ok=True)
 meta = {}
 for j in sorted(raw.glob('*.json')):
