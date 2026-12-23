@@ -1,4 +1,5 @@
 import json, os, tempfile, unittest
+from unittest import mock
 from PIL import Image
 from pack_atlas import MAX_SIDE, pack, shelves
 
@@ -52,6 +53,30 @@ class PackAtlasTest(unittest.TestCase):
             self.assertLessEqual(y + h, height)
             for x2, y2, w2, h2 in rects[i + 1:]:
                 self.assertFalse(x < x2 + w2 and x2 < x + w and y < y2 + h2 and y2 < y + h)
+
+    def test_shrinks_the_cell_until_the_sheet_fits(self):
+        with tempfile.TemporaryDirectory() as raw, tempfile.TemporaryDirectory() as out:
+            write_raw(raw, ['walk'])
+            with mock.patch('pack_atlas.MAX_SIDE', 90):
+                pack(raw, out, cell=250, width=60)
+            with open(os.path.join(out, 'testcat.json')) as fh:
+                meta = json.load(fh)['meta']
+            self.assertLess(meta['porchlings']['cell'], 250)
+            self.assertLessEqual(meta['size']['h'], 90)
+
+    def test_same_pose_is_stored_once(self):
+        with tempfile.TemporaryDirectory() as raw, tempfile.TemporaryDirectory() as out:
+            write_raw(raw, ['walk'])
+            im = Image.new('RGBA', (100, 100), (0, 0, 0, 0))
+            im.paste((0, 0, 255, 255), (40, 30, 60, 70))
+            im.save(os.path.join(raw, 'walk_S_01.png'))  # same shape, other colour
+            write_raw(raw, ['eat'], 'meta_eat.json')
+            os.rename(os.path.join(raw, 'meta.json'), os.path.join(raw, 'meta_walk.json'))
+            pack(raw, out, cell=100, width=300)
+            with open(os.path.join(out, 'testcat.json')) as fh:
+                fr = {n: (f['frame']['x'], f['frame']['y']) for n, f in json.load(fh)['frames'].items()}
+            self.assertEqual(fr['eat_S_00'], fr['walk_S_00'])
+            self.assertNotEqual(fr['walk_S_01'], fr['walk_S_00'])
 
     def test_texture_limit(self):
         self.assertLessEqual(MAX_SIDE, 4096)

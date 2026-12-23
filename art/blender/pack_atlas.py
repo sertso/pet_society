@@ -60,10 +60,24 @@ def shelves(sizes, width):
     return pos, y + row
 
 
-def pack(raw, out, cell=352, width=MAX_SIDE, quality=90):
-    """Frames are trimmed to their visible pixels: big cells without paying memory for empty borders."""
-    meta = load_meta(raw)
-    k = cell / meta['size']
+SAME = 14  # out of 255: render noise between two frames of the same pose stays below this
+
+
+def same_frames(images, box):
+    """{frame: the first frame that looks the same}: many animations start from the same pose."""
+    first, seen = {}, {}
+    for n, im in images.items():
+        for k in seen.setdefault(box[n], []):
+            if max(hi for _, hi in ImageChops.difference(im, images[k]).getextrema()) < SAME:
+                first[n] = k
+                break
+        else:
+            seen[box[n]].append(n)
+            first[n] = n
+    return first
+
+
+def trimmed_frames(raw, meta, cell):
     images, box = {}, {}
     for an, a in meta['anims'].items():
         for d in a['dirs']:
@@ -73,14 +87,27 @@ def pack(raw, out, cell=352, width=MAX_SIDE, quality=90):
                 im = fade_cell_edges(clean_alpha(im))
                 box[n] = im.getchannel('A').point(lambda v: 255 if v > TRIM_ALPHA else 0).getbbox() or (0, 0, 1, 1)
                 images[n] = im.crop(box[n])
-    pos, height = shelves({n: im.size for n, im in images.items()}, width)
-    if height > MAX_SIDE:
-        raise SystemExit(f'{height} px high: over the {MAX_SIDE} px texture limit of older phones; use a smaller --cell')
+    return images, box
+
+
+def pack(raw, out, cell=352, width=MAX_SIDE, quality=90):
+    """Frames are trimmed to their visible pixels: big cells without paying memory for empty borders.
+    A big cat whose frames do not fit one sheet gets slightly smaller cells."""
+    meta = load_meta(raw)
+    while True:
+        images, box = trimmed_frames(raw, meta, cell)
+        first = same_frames(images, box)
+        pos, height = shelves({n: images[n].size for n in set(first.values())}, width)
+        if height <= MAX_SIDE:
+            break
+        cell -= 8
+    k = cell / meta['size']
     sheet = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     frames = {}
     for n, im in images.items():
-        (x, y), b = pos[n], box[n]
-        sheet.paste(im, (x, y))
+        (x, y), b = pos[first[n]], box[n]
+        if first[n] == n:
+            sheet.paste(im, (x, y))
         frames[n] = dict(frame=dict(x=x, y=y, w=im.width, h=im.height), rotated=False, trimmed=True,
                          spriteSourceSize=dict(x=b[0], y=b[1], w=im.width, h=im.height), sourceSize=dict(w=cell, h=cell))
     os.makedirs(out, exist_ok=True)
@@ -96,7 +123,7 @@ def pack(raw, out, cell=352, width=MAX_SIDE, quality=90):
                                mirror_for={'E': 'S', 'N': 'W'}, anims=anims)))
     with open(os.path.join(out, f"{meta['cat']}.json"), 'w') as fh:
         json.dump(doc, fh)
-    print(f'{sheet.width} x {sheet.height} px, {sheet.width * sheet.height * 4 / 2 ** 20:.0f} MB in GPU memory')
+    print(f'cell {cell}, {sheet.width} x {sheet.height} px, {sheet.width * sheet.height * 4 / 2 ** 20:.0f} MB in GPU memory')
     return os.path.join(out, img), len(images)
 
 
