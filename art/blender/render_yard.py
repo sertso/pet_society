@@ -1,5 +1,5 @@
 """Render one yard variant for the game: the background, or with --front only the fences and gate (drawn over the cats).
-Usage: /opt/bpyenv/bin/python render_yard.py --left 0 --right 0 [--front] --out yard_L0R0.png [--scale 1.5 --samples 48]
+Usage: /opt/bpyenv/bin/python render_yard.py --left 0 --right 0 [--front] --out yard_L0R0.png [--scale 1.5 --samples 40]
 Every variant uses the same frame and pixels per unit. Scale 1 = 2048 x 1840 px at 1200 px per 9.5 world units; the client's
 YARD.size (client/src/iso.ts) must be 1200 x scale."""
 import argparse, math, os, sys
@@ -10,7 +10,7 @@ from porch import lib, yard
 ap = argparse.ArgumentParser()
 ap.add_argument('--left', type=int, default=0); ap.add_argument('--right', type=int, default=0)
 ap.add_argument('--front', action='store_true'); ap.add_argument('--out', required=True)
-ap.add_argument('--scale', type=float, default=1.5); ap.add_argument('--samples', type=int, default=48)
+ap.add_argument('--scale', type=float, default=1.5); ap.add_argument('--samples', type=int, default=40)
 ap.add_argument('--crop', help='x0,x1,y0,y1 as parts of the frame (0-1, y from the bottom): render only this part, for tests')
 args = ap.parse_args()
 

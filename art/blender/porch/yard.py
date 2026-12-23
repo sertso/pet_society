@@ -67,7 +67,8 @@ def materials():
         white=lib.mat('white', '#fffaf0', 0.5),
         tile=[lib.mat(f'tile{i}', c, 0.55) for i, c in enumerate(('#d9694f', '#cc5b43', '#e27a5e', '#d26247'))],
         door=lib.mat('door', '#4f9aa8', 0.45), door2=lib.mat('door2', '#438a98', 0.45),
-        glass=lib.mat('glass', '#ffe9b0', 0.15, emit=0.35), glow=lib.mat('glow', '#ffd27a', 0.3, emit=2.2),
+        glass=lib.mat('glass', '#ffe9b0', 0.15, emit=0.35),
+        pane=lib.mat('pane', '#a9dcee', 0.08, emit=0.12), glint=lib.mat('glint', '#f4fcff', 0.2, emit=0.3), glow=lib.mat('glow', '#ffd27a', 0.3, emit=2.2),
         iron=lib.mat('iron', '#5b4a48', 0.45, metal=0.3), gold=lib.mat('gold', '#f1c04a', 0.25, metal=0.6),
         curtain=lib.mat('curtain', '#f6b7b0', 0.8), mat=lib.mat('doormat', '#e8b04f', 0.95), mat2=lib.mat('doormat2', '#c9713f', 0.95),
         pot=lib.mat('pot', '#d9774f', 0.7),
@@ -340,17 +341,19 @@ class Yard:
 
     def window(self):
         M, x0, z0, w, h = self.M, 1.0, 1.42, 1.1, 0.88
-        lib.box('winback', (x0, 2.77, z0), (w, 0.05, h), M['glass'], 0.01)
+        lib.box('pane', (x0, 2.75, z0), (w, 0.10, h), M['pane'], 0.01)  # stands in front of the clapboards
         for s in (-1, 1):  # curtains, gathered to the sides
             for k in range(4):
                 x = x0 + s * (0.50 - k * 0.07)
-                lib.tube('curtain', [(x - s * 0.01 * k, 2.725, z0 + 0.42), (x, 2.725, z0), (x + s * 0.035 * k, 2.725, z0 - 0.42)], 0.045, M['curtain'])
+                lib.tube('curtain', [(x - s * 0.01 * k, 2.70, z0 + 0.42), (x, 2.70, z0), (x + s * 0.035 * k, 2.70, z0 - 0.42)], 0.045, M['curtain'])
         for dz, ww in ((h / 2 + 0.04, w + 0.24), (-h / 2 - 0.02, w + 0.2)):
-            lib.box('wfr', (x0, 2.735, z0 + dz), (ww, 0.12, 0.12), M['white'], 0.03)
+            lib.box('wfr', (x0, 2.70, z0 + dz), (ww, 0.17, 0.12), M['white'], 0.03)
         for dx in (-w / 2 - 0.04, w / 2 + 0.04):
-            lib.box('wfr', (x0 + dx, 2.74, z0), (0.11, 0.11, h), M['white'], 0.03)
-        lib.box('wbar', (x0, 2.725, z0), (0.05, 0.05, h), M['white'], 0.015)
-        lib.box('wbar', (x0, 2.75, z0 + 0.02), (w, 0.045, 0.05), M['white'], 0.015)
+            lib.box('wfr', (x0 + dx, 2.705, z0), (0.11, 0.16, h), M['white'], 0.03)
+        lib.box('wbar', (x0, 2.655, z0), (0.05, 0.05, h), M['white'], 0.015)
+        lib.box('wbar', (x0, 2.655, z0 + 0.02), (w, 0.045, 0.05), M['white'], 0.015)
+        for dx, dz, ln in ((-0.17, 0.24, 0.20), (-0.09, 0.20, 0.12), (0.13, -0.17, 0.20), (0.21, -0.21, 0.12)):  # light on the glass
+            lib.box('glint', (x0 + dx, 2.695, z0 + dz), (0.035, 0.012, ln), M['glint'], 0.005, rot=(0, math.radians(35), 0))
         lib.box('winbox', (x0, 2.60, z0 - 0.62), (1.24, 0.27, 0.23), M['plankx'][0], 0.05)
         r = _rng('winbox')
         for i in range(90):

@@ -1,11 +1,11 @@
-// Where things are on the yard render for each expansion (art/blender/yard_test_scene.py --game).
+// Where things are on the yard render for each expansion (art/blender/porch/yard.py).
 // World units are Blender metres. Owner 2026-12-19: each side grows up to 3 times by one strip of
 // ground; every left strip (toward -Y) holds a food bowl, every right strip (toward +X) a bed spot.
 export type Pt = { x: number; y: number };
 /** Steps bought on each side (0-3), as the server's expansion.steps. */
 export type Expansion = { left: number; right: number };
 
-export const LSTEP = 1.3; // strip widths: keep in sync with yard_test_scene.py
+export const LSTEP = 1.3; // strip widths: keep in sync with art/blender/porch/yard.py
 export const RSTEP = 1.6;
 export const MAX_STEPS = 3;
 

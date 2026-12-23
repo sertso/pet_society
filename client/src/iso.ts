@@ -16,8 +16,8 @@ export function project(p: Vec3, target: Vec3, pxPerUnit: number): { x: number; 
   return { x: right * pxPerUnit, y: -up * pxPerUnit };
 }
 
-/** Yard background render: 1200 px, ortho scale 9.5, target (0, 0, 0.6). */
-export const YARD = { size: 1200, ortho: 9.5, target: { x: 0, y: 0, z: 0.6 } };
+/** Yard background render: 1800 px (render_yard.py --scale 1.5), ortho scale 9.5, target (0, 0, 0.6). */
+export const YARD = { size: 1800, ortho: 9.5, target: { x: 0, y: 0, z: 0.6 } };
 export const YARD_PX_PER_UNIT = YARD.size / YARD.ortho;
 
 /** Item renders: 256 px, ortho 1.6, target (0, 0, 0.35). */
